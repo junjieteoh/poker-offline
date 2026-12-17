@@ -11,6 +11,12 @@ Implemented and checked on 2026-09-06. This is a small-group physical-poker comp
 - The current expiry date and policy are visible in Table menu. Export the ledger/results for a permanent copy. Leaving the screen preserves the seat; cashing out is a different action.
 - Tokens live in browser local storage. Clearing site data or switching browsers/devices loses that identity; there is no identity-recovery or arbitrary session-revocation UI. Keep room codes within your trusted group. Locking does not evict someone who already joined.
 
+## Local development
+
+Use `npm run poker` on macOS. The alias forwards HTTP and WebSocket requests for poker.localhost only. Darwin may report `*:80` because it requires a wildcard bind for unprivileged low ports. The launcher binds that socket to the lo0 interface first, checks the interface, and rejects connections unless both endpoints are 127.0.0.1. No persistent service, hosts-file entry, or certificate is installed. The fallback `npm run dev` uses 127.0.0.1 only. Local development disables cross-origin resource sharing and excludes Worker state, local secrets, and test traces from Vite file serving.
+
+The lockfile overrides Workbox's glob dependency to pick up security fixes. Verify the precache output with `npm run build` when updating Workbox. Remove the override when its native range includes the patched release.
+
 ## Abuse controls
 
 | Boundary | Default |

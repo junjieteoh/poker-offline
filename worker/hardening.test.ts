@@ -108,6 +108,19 @@ describe('room transport and persistence failures', () => {
     expect((await h.request(`snapshot?token=${host.token}`)).status).toBe(401)
     expect((await h.request('snapshot', undefined, 'invalid')).status).toBe(401)
   })
+  it('requires the advertised authentication schemes even for a valid token', async () => {
+    const { h, host } = await seated()
+    const snapshot = await h.room().fetch(new Request('https://room.internal/snapshot', {
+      headers: { authorization: host.token },
+    }))
+    expect(snapshot.status).toBe(401)
+    for (const protocol of [host.token, `other, ${host.token}`, `poker-offline, ${host.token}, extra`]) {
+      const ws = await h.room().fetch(new Request('https://room.internal/ws', {
+        headers: { upgrade: 'websocket', 'sec-websocket-protocol': protocol },
+      }))
+      expect(ws.status).toBe(401)
+    }
+  })
   it('rejects malformed commands with their ID so a phone can clear its pending action', async () => {
     const { h, a } = await seated()
     const id = crypto.randomUUID(), sequence = h.state().sequence
@@ -173,6 +186,12 @@ describe('edge abuse protection', () => {
   it('rejects oversized streamed JSON without trusting Content-Length', async () => {
     const response = await router.fetch(new Request('https://poker.example/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ' '.repeat(MAX_HTTP_BYTES + 1) }), env())
     expect(response.status).toBe(413)
+  })
+  it('rejects lookalike JSON media types', async () => {
+    const response = await router.fetch(new Request('https://poker.example/api/rooms', {
+      method: 'POST', headers: { 'content-type': 'application/jsonp' }, body: '{}',
+    }), env())
+    expect(response.status).toBe(415)
   })
   it('returns a controlled 400 for invalid input rather than internal validation details', async () => {
     const response = await router.fetch(new Request('https://poker.example/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), env())

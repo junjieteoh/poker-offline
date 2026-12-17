@@ -2,9 +2,17 @@ node_modules/
 dist/
 .wrangler/
 .dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
 coverage/
 *.tsbuildinfo
 .DS_Store
 
 test-results/
 playwright-report/
+
+# Local playback captures and embedded test recordings
+design/qa/all-in.mp4
+design/qa/test-replay.html

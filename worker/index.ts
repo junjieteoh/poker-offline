@@ -79,7 +79,6 @@ export default {
       const [, code, action = 'snapshot'] = match
       const stub = env.POKER_ROOMS.getByName(code)
       const target = new URL(`https://room.internal/${action}`)
-      target.search = url.search
       return stub.fetch(new Request(target, request))
     }
 
@@ -125,8 +124,8 @@ export class PokerRoom implements DurableObject {
       if (await this.expireIfDue()) return json({ error: 'This room expired after 30 days without activity. Start a new table.' }, 410)
       if (request.method === 'POST' && url.pathname === '/create') return await this.create(request)
       if (request.method === 'POST' && url.pathname === '/join') return await this.join(request)
-      if (request.method === 'GET' && url.pathname === '/snapshot') return this.snapshot(request.headers.get('authorization')?.replace(/^Bearer /, '') ?? null)
-      if (request.method === 'GET' && url.pathname === '/ws') return await this.connectWebSocket(request, request.headers.get('sec-websocket-protocol')?.split(',').map(value => value.trim())[1] ?? null)
+      if (request.method === 'GET' && url.pathname === '/snapshot') return this.snapshot(request.headers.get('authorization')?.match(/^Bearer +([^ ]+)$/i)?.[1] ?? null)
+      if (request.method === 'GET' && url.pathname === '/ws') return await this.connectWebSocket(request)
       return json({ error: 'Not found.' }, 404)
     } catch (error) {
       this.record = previous
@@ -297,9 +296,12 @@ export class PokerRoom implements DurableObject {
     return json({ state: this.record.state })
   }
 
-  private async connectWebSocket(request: Request, token: string | null) {
+  private async connectWebSocket(request: Request) {
     if (!this.record) return json({ error: 'Room not found or expired after 30 days without activity.' }, 404)
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'Expected a WebSocket connection.' }, 426)
+    const protocols = request.headers.get('sec-websocket-protocol')?.split(',').map(value => value.trim())
+    if (protocols?.length !== 2 || protocols[0] !== 'poker-offline') return json({ error: 'Rejoin this room to continue.' }, 401)
+    const token = protocols[1]
     const session = Object.entries(this.record.sessions).find(([, candidate]) => candidate === token)
     if (!session || !token) return json({ error: 'Rejoin this room to continue.' }, 401)
 
@@ -315,7 +317,7 @@ export class PokerRoom implements DurableObject {
     await this.persist()
     this.send(server, { type: 'snapshot', state: this.record.state })
     this.broadcast({ type: 'snapshot', state: this.record.state }, server)
-    return new Response(null, { status: 101, webSocket: client, ...(request.headers.get('sec-websocket-protocol')?.split(',').map(value => value.trim()).includes('poker-offline') ? { headers: { 'Sec-WebSocket-Protocol': 'poker-offline' } } : {}) })
+    return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'poker-offline' } })
   }
 
   private async setConnected(socket: WebSocket, connected: boolean) {

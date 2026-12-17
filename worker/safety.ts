@@ -9,7 +9,7 @@ export class RequestError extends Error {
 
 // Read incrementally: Content-Length alone is untrusted and may be absent.
 export async function readJson(request: Request): Promise<unknown> {
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) throw new RequestError('Send a JSON request.', 415)
+  if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') throw new RequestError('Send a JSON request.', 415)
   const reader = request.body?.getReader()
   if (!reader) throw new RequestError('Request body must be valid JSON.', 400)
   const chunks: Uint8Array[] = []

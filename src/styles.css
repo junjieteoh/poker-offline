@@ -100,7 +100,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(56, 229, 159
 .host-alert { z-index: 25; position: fixed; top: 70px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border: 1px solid #665627; border-radius: 7px; color: #f8e6bd; background: #302a18; box-shadow: 0 9px 20px rgba(0,0,0,.3); font-size: 12px; }
 .host-alert span { flex: 1; }
 .host-alert button { min-height: 34px; border: 0; border-radius: 9px; padding: 0 12px; color: #291c02; background: var(--gold); font-weight: 800; cursor: pointer; }
-.undo-action { position: fixed; z-index: 34; left: 50%; bottom: 156px; transform: translateX(-50%); min-height: 40px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border: 1px solid #465049; border-radius: 6px; color: #dff7ed; background: #222a24; box-shadow: 0 6px 14px rgba(0,0,0,.32); cursor: pointer; font-size: 11px; font-weight: 800; }
 
 .table-stage { position: relative; min-height: 0; width: min(1000px, calc(100% - 56px)); height: calc(100% - 8px); margin: 4px auto; isolation: isolate; perspective: 1000px; }
 .table-stage::before { content: ''; position: absolute; inset: 7% 13%; z-index: -1; border-radius: 50%; background: #060807; }
@@ -372,7 +371,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(56, 229, 159
   .action-context { min-height: 42px; }
   .action-buttons { gap: 8px; }
   .action { min-height: 48px; border-radius: 10px; font-size: 15px; font-weight: 650; }
-  .undo-action { bottom: calc(158px + env(safe-area-inset-bottom)); }
   .room-footer { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 0; padding: 2px 0 max(20px, env(safe-area-inset-bottom)); }
   .room-footer button { min-height: 56px; justify-content: center; flex-direction: column; gap: 2px; padding: 2px; }
   .room-footer button { font-size: 12px; }

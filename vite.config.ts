@@ -4,6 +4,19 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  server: {
+    host: '127.0.0.1',
+    strictPort: true,
+    cors: false,
+    headers: { 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' },
+    fs: {
+      // Keep Vite's default exclusions and protect local Worker state and test traces.
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '.dev.vars', '.dev.vars.*', '**/.wrangler/**', '**/test-results/**', '**/playwright-report/**',
+      ],
+    },
+  },
   plugins: [
     react(),
     cloudflare(),

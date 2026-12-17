@@ -185,7 +185,6 @@ html { -webkit-text-size-adjust:100%; }
  .raise-slider { height:44px; }.raise-slider::-webkit-slider-thumb { width:28px; height:28px; margin-top:-11.5px; }.raise-slider::-moz-range-thumb { width:26px; height:26px; }
  .quick-bets { gap:6px; }.quick-bets button { min-height:56px; }.quick-bets button small { font-size:11px; }
  .share-actions button { min-height:48px; }.join-shell { padding:calc(18px + env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom)); }.join-card { width:100%; max-width:430px; padding:22px; }
- .undo-action { bottom:calc(196px + env(safe-area-inset-bottom)); min-height:44px; }
 }
 @media (max-width:374px) {
  .hero { margin-top:16px; gap:16px; }.hero h1 { font-size:32px; }.setup-card { padding:16px; }.setup-title { font-size:24px; }.setup-card .setup-form { gap:11px; }
@@ -203,7 +202,7 @@ html { -webkit-text-size-adjust:100%; }
 }
 @media (max-width:700px) and (max-height:700px) {
  .table-stage:not(.table-stage--crowded) { min-height:260px; }
- .seat-wrap--heads-up { top:clamp(48px,var(--seat-top-mobile),calc(100% - 48px)); }
+ .seat-wrap--heads-up { top:clamp(64px,var(--seat-top-mobile),calc(100% - 58px)); }
  .table-center:has(.street-progress) .street-label, .table-center:has(.street-progress) .turn-copy { display:none; }
  .street-progress { margin-bottom:12px; }.pot-value { font-size:40px; }
  .seat-wrap--heads-up .seat { min-height:70px; padding:7px 10px; }.seat-wrap--heads-up .seat__stack { font-size:21px; }

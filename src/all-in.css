@@ -1,0 +1,99 @@
+.shove {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  --direction: 0rad;
+  --from-x: 0px;
+  --from-y: 0px;
+}
+.shove svg {
+  width: clamp(224px, 76%, 370px);
+  overflow: visible;
+  filter: drop-shadow(0 4px 4px #00150f50);
+  animation: push-in 1.5s both;
+}
+.shove .grip { transform-origin: 71px 182px; animation: cup 1.5s both; }
+.shove .second { animation-delay: 32ms; }
+.shove .upright { transform: rotate(calc(-1 * var(--direction))); }
+.shove .ruby  { --dx: -15px; --dy: -6px; --fly: -53px; --roll: -42px; --turn: -240deg; --lag: 0ms; }
+.shove .azure { --dx: 11px; --dy: -9px; --fly: 24px; --roll: -57px; --turn: 285deg; --lag: 52ms; }
+.shove .gold  { --dx: -1px; --dy: 3px; --fly: -18px; --roll: -77px; --turn: -155deg; --lag: 99ms; }
+.shove .stack-slide { animation: drift 1.5s both; }
+.shove .tower { animation: rock 1.5s both; }
+.shove .loose { animation: slide 535ms cubic-bezier(.18,.56,.34,1) both; }
+.shove .hop { animation: hop 535ms both; }
+.shove .spin-chip { animation: chip-turn 535ms ease-out both; }
+.shove :is(.loose, .hop, .spin-chip) { animation-delay: calc(505ms + var(--lag)); }
+.shove::before {
+  content: '';
+  position: absolute;
+  width: min(62%, 284px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffc75d30, #ffc75d0a 80%, transparent);
+  box-shadow: inset 0 0 0 1px #f9d67c70, inset 0 0 24px #f2cd6744;
+  animation: felt-light 650ms 515ms both;
+}
+
+/* Gather, accelerate, brake, release. The stack coasts past the wrists. */
+@keyframes push-in {
+  0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) rotate(var(--direction)) scale(.76); }
+  13% { opacity: 1; transform: translate(var(--from-x), var(--from-y)) rotate(var(--direction)) scale(.94); animation-timing-function: cubic-bezier(.52,.01,.25,1); }
+  39%, 73% { opacity: 1; transform: rotate(var(--direction)); }
+  88%, 100% { opacity: 0; transform: rotate(var(--direction)) scale(.78); }
+}
+@keyframes cup {
+  0% { transform: translate(-40px, 33px) rotate(-17deg); opacity: 0; }
+  12% { transform: translate(1px, 0) rotate(1deg); opacity: 1; }
+  37% { transform: translate(0, -2px); opacity: 1; }
+  46% { transform: translate(-14px, 4px) rotate(-9deg); opacity: 1; }
+  66%, 100% { transform: translate(-66px, 92px) rotate(-24deg); opacity: 0; }
+}
+@keyframes drift {
+  0%, 31% { transform: translate(0, 0); }
+  47%, 100% { transform: translate(var(--dx), var(--dy)); }
+}
+@keyframes rock {
+  0%, 28%, 54%, 100% { transform: none; }
+  37% { transform: skewX(-4deg); }
+  43% { transform: skewX(2deg); }
+  48% { transform: skewX(-1deg); }
+}
+@keyframes slide {
+  0% { opacity: 0; transform: translate(0, -8px); animation-timing-function: ease-out; }
+  7% { opacity: 1; }
+  100% { opacity: 1; transform: translate(var(--fly), var(--roll)); }
+}
+@keyframes hop {
+  0% { transform: scaleY(.92); }
+  24% { transform: scaleY(.48) translateY(-10px); }
+  45% { transform: scaleY(1); }
+  61% { transform: scaleY(.79); }
+  76% { transform: scaleY(1); }
+  86% { transform: scaleY(.94); }
+  100% { transform: scaleY(1); }
+}
+@keyframes chip-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(var(--turn)); }
+}
+@keyframes felt-light {
+  from { opacity: 0; transform: scale(.25); }
+  23% { opacity: .85; }
+  to { opacity: 0; transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shove svg, .shove::before { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .table-stage:has(.shove) .table-center { animation: clear-pot 1.5s both; }
+}
+@keyframes clear-pot {
+  0%, 100% { opacity: 1; scale: 1; }
+  18%, 76% { opacity: 0; scale: .91; }
+  94% { opacity: 1; scale: 1.04; }
+}

@@ -105,7 +105,7 @@ Cloudflare observability is enabled. Watch request errors, Durable Object durati
 
 ### Quality assessment and remaining work
 
-The project has a solid small-app foundation: strict TypeScript, runtime input validation, a separate rules layer, authoritative server state, transactional writes, replay protection, and tests for chip conservation and session transitions. The current suite contains 49 tests, including 1,000 randomized complete hands, equal/unequal all-in splits, failure injection, replay races, room expiry, and access checks; integration smoke scripts cover real WebSocket sessions.
+The project has a solid small-app foundation: strict TypeScript, runtime input validation, a separate rules layer, authoritative server state, transactional writes, replay protection, and tests for chip conservation and session transitions. The suite covers 1,000 randomized complete hands, equal/unequal all-in splits, failure injection, replay races, room expiry, and access checks; integration smoke scripts cover real WebSocket sessions.
 
 The app now includes automated mobile Chromium tests, an isolated ten-player integration script, and a CI workflow for tests, builds, and browser checks. Physical iOS/Android background behavior, distributed abuse/load testing, and independent security review remain outside the completed checks. The room-code invitation model is intended for trusted groups. Future maintenance should split the large `App.tsx` into feature components and consolidate the layered styles as UI work continues.
 
@@ -116,15 +116,20 @@ Passing tests establishes the behaviors covered by those tests; it does not cert
 Node.js 22 or newer is required by the Cloudflare tooling (`.nvmrc` is provided).
 
 ```bash
-npm install
-npm run dev
+npm ci
+npm run poker
 ```
 
-Open `http://127.0.0.1:5173`. Other phones need a network-accessible development URL or a deployed Cloudflare URL; `127.0.0.1` is local to one machine.
+Open [poker.localhost](http://poker.localhost) on this Mac. The launcher uses Python 3 and Node, keeps Vite on 127.0.0.1, and reserves port 80 for this name while it runs. Stop it with Ctrl+C. If port 80 is busy or restricted, use `npm run dev` and open `http://127.0.0.1:5173`. Do not use sudo. The two origins have separate browser storage. Friends on other devices need the deployed app.
+
+### All-in effects
+
+When a confirmed bet or call uses the last chip, everyone at the table sees the hands push the stacks to the pot. Only the bettor hears the sound. Toggle **Table menu → Chip sound** on that device independently of turn alerts. Reduced motion keeps the seat label and skips the animation. The sound is synthesized locally and plays once per confirmed shove. Undo stops playback.
 
 ## Verification
 
 ```bash
+export POKER_SMOKE_URL=http://127.0.0.1:5173
 npm run typecheck
 npm test
 npm run smoke

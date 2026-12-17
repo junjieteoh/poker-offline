@@ -35,6 +35,7 @@ import { formatChips, legalActions, roomChipBalance, nextHandStatus } from '../e
 import { getBetPresets } from './bet-sizing'
 import type {
   GameCommand,
+  HandAction,
   Player,
   RoomPhase,
   RoomSession,
@@ -45,6 +46,8 @@ import type {
 
 import { useRoomConnection, type ConnectionState } from './use-room-connection'
 import { ManagePanel, ResultsPanel } from './session-panels'
+import { AllInPush } from './AllInPush'
+import { useAllIn } from './use-all-in'
 import { useTurnAlert } from './use-turn-alert'
 
 const sessionKey = (code: string) => `poker-offline:session:${code}`
@@ -58,7 +61,8 @@ const loadSession = (code: string): RoomSession | null => {
   }
 }
 
-const saveSession = (session: RoomSession) => {
+const saveSession = ({ roomCode, playerId, token }: RoomSession) => {
+  const session = { roomCode, playerId, token }
   localStorage.setItem(sessionKey(session.roomCode), JSON.stringify(session))
   localStorage.setItem('poker-offline:last-room', session.roomCode)
 }
@@ -292,6 +296,7 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
   const { state, connection, pending: awaitingAck, notice, error, clearError, send } = useRoomConnection(session, stableInvalid)
   const pending = awaitingAck || connection !== 'connected'
   const turnAlert = useTurnAlert(state, session.playerId)
+  const chips = useAllIn(state, connection === 'connected', session.playerId)
   const [sheet, setSheet] = useState<'share' | 'ledger' | 'menu' | 'raise' | 'showdown' | 'rebuy' | 'manage' | 'results' | null>(null)
   const reviewPhase = state?.phase === 'reviewing' || state?.phase === 'closed'
   useEffect(() => { if (state?.phase === 'reviewing' || state?.phase === 'closed') setSheet('results') }, [state?.phase])
@@ -324,6 +329,10 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
   const isDealer = state.hand?.dealerPlayerId === me.id
   const canControlDeal = me.isHost || isDealer
   const actions = legalActions(state, me.id)
+  const sendBet = (command: GameCommand) => {
+    if (command.type === 'all-in' || (command.type === 'call' && actions?.toCall === me.stack)) chips.prepare()
+    return send(command)
+  }
   const betweenHands = state.phase === 'waiting' || state.phase === 'hand-complete'
   const pendingRebuys = state.players.filter((player) => player.pendingRebuy > 0)
   const canUndo = state.undo?.playerId === me.id && state.undo.expiresAt > Date.now()
@@ -352,7 +361,11 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
         </div>
       </header>
 
-      <div className="table-toolbar"><div><h1>Your private table</h1><span>{state.players.filter((player) => player.seat !== null).length} / {state.settings.maxSeats} seated{state.hand ? ` · Hand ${state.hand.number}` : ''}</span></div><button onClick={() => setSheet('share')}><UserRoundPlus size={18} /> Invite friends</button></div>
+      <div className="table-toolbar"><div><h1>Your private table</h1><span>{state.players.filter((player) => player.seat !== null).length} / {state.settings.maxSeats} seated{state.hand ? ` · Hand ${state.hand.number}` : ''}</span></div>
+        {canUndo
+          ? <button disabled={pending} onClick={() => send({ type: 'undo-last-action' })}><RefreshCw size={16} /> Undo last action</button>
+          : <button onClick={() => setSheet('share')}><UserRoundPlus size={18} /> Invite friends</button>}
+      </div>
       <div className="sr-only" role="status" aria-live="polite">{turnAlert.yourTurn ? 'Your turn. Choose your action.' : notice}</div>
       <AnimatePresence>{error && <motion.button className="toast" initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onClick={clearError}><span role="alert">{error}</span><X size={17} /></motion.button>}</AnimatePresence>
 
@@ -365,9 +378,7 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
         </div>
       )}
 
-      <div className="table-scroll"><PokerTable state={state} me={me} send={send} pending={pending} /></div>
-
-      <AnimatePresence>{canUndo && <motion.button className="undo-action" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} disabled={pending} onClick={() => send({ type: 'undo-last-action' })}><RefreshCw size={16} /> Undo last action</motion.button>}</AnimatePresence>
+      <div className="table-scroll"><PokerTable shove={chips.shove} state={state} me={me} send={send} pending={pending} /></div>
 
       <section className="control-dock">
         {reviewPhase ? (
@@ -385,7 +396,7 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
         ) : state.phase === 'showdown' && canControlDeal ? (
           <DealerTask task={{ label: 'Choose winners', hint: `${state.hand?.pots.length ?? 1} pot${(state.hand?.pots.length ?? 1) === 1 ? '' : 's'} to award` }} pending={pending} onConfirm={() => setSheet('showdown')} />
         ) : actions ? (
-          <ActionDock state={state} actions={actions} pending={pending} send={send} openRaise={() => setSheet('raise')} />
+          <ActionDock state={state} actions={actions} pending={pending} send={sendBet} openRaise={() => setSheet('raise')} />
         ) : betweenHands && !canStartHand ? (
           <div className="waiting-control"><span>{readiness.reason}</span>{readiness.canReturn && <button disabled={pending} onClick={() => send({ type: 'return-next' })}>Return to play</button>}{!readiness.canReturn && readiness.needsChips && <button disabled={pending} onClick={() => setSheet('rebuy')}>Add chips</button>}</div>
         ) : canStartHand ? (
@@ -407,8 +418,8 @@ function LiveRoom({ session, onInvalidSession, onExit }: { session: RoomSession;
       <AnimatePresence>
         {sheet === 'share' && <ShareSheet state={state} onClose={() => setSheet(null)} />}
         {sheet === 'ledger' && <LedgerSheet state={state} onClose={() => setSheet(null)} />}
-        {sheet === 'menu' && <MenuSheet state={state} me={me} pending={pending} send={send} soundEnabled={turnAlert.enabled} toggleSound={turnAlert.toggle} openManage={() => setSheet('manage')} openResults={() => setSheet('results')} onClose={() => setSheet(null)} onExit={onExit} />}
-        {sheet === 'raise' && actions && <RaiseSheet state={state} me={me} actions={actions} pending={pending} send={send} onClose={() => setSheet(null)} />}
+        {sheet === 'menu' && <MenuSheet state={state} me={me} pending={pending} send={send} soundEnabled={turnAlert.enabled} toggleSound={turnAlert.toggle} chipSound={chips.enabled} toggleChips={chips.toggle} openManage={() => setSheet('manage')} openResults={() => setSheet('results')} onClose={() => setSheet(null)} onExit={onExit} />}
+        {sheet === 'raise' && actions && <RaiseSheet state={state} me={me} actions={actions} pending={pending} send={sendBet} onClose={() => setSheet(null)} />}
         {sheet === 'showdown' && <ShowdownSheet state={state} pending={pending} send={send} onClose={() => setSheet(null)} />}
         {sheet === 'manage' && <Sheet title="Seats & host controls" subtitle="Match the real table. Keep changes transparent." onClose={() => setSheet(null)}><ManagePanel state={state} me={me} pending={pending} send={send} /></Sheet>}
         {sheet === 'results' && <Sheet title={state.phase === 'closed' ? 'Final results' : 'Review the night'} subtitle={`Room ${state.code} · ${state.hand?.number ?? 0} hand${state.hand?.number === 1 ? '' : 's'}`} onClose={() => setSheet(null)}><ResultsPanel state={state} me={me} pending={pending} send={send} /></Sheet>}
@@ -456,7 +467,7 @@ const headsUpSeatPosition = (isMe: boolean) => ({
   '--bet-y-mobile': isMe ? '-80px' : '-100px',
 } as CSSProperties)
 
-function PokerTable({ state, me, send, pending }: { state: RoomState; me: Player; send: (command: GameCommand) => boolean; pending: boolean }) {
+function PokerTable({ state, me, send, pending, shove }: { shove?: HandAction; state: RoomState; me: Player; send: (command: GameCommand) => boolean; pending: boolean }) {
   const occupied = new Map(state.players.filter((player) => player.seat !== null).map((player) => [player.seat, player]))
   const pot = state.hand?.pots.reduce((sum, item) => sum + item.amount, 0) ?? 0
   const actor = state.players.find((player) => player.id === state.hand?.actorPlayerId)
@@ -481,6 +492,7 @@ function PokerTable({ state, me, send, pending }: { state: RoomState; me: Player
         </div>
       </div>
 
+      {shove && <AllInPush key={shove.id} name={state.players.find(p => p.id === shove.playerId)?.name ?? 'Player'} />}
       {Array.from({ length: state.settings.maxSeats }, (_, seat) => {
         const player = occupied.get(seat)
         const isActive = player?.id === state.hand?.actorPlayerId
@@ -501,6 +513,7 @@ function PokerTable({ state, me, send, pending }: { state: RoomState; me: Player
           <div
             className={`seat-wrap ${occupied.size === 2 && player ? 'seat-wrap--heads-up' : ''}`}
             style={player && occupied.size === 2 ? headsUpSeatPosition(player.id === me.id) : seatPosition(seat, me.seat, state.settings.maxSeats)}
+            data-shoving={player && shove?.playerId === player.id ? true : undefined}
             key={seat}
           >
             {player ? (
@@ -777,7 +790,7 @@ function RebuySheet({ state, me, pending, send, onClose }: { state: RoomState; m
   )
 }
 
-function MenuSheet({ state, me, pending, send, onClose, onExit, soundEnabled, toggleSound, openManage, openResults }: { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean; onClose: () => void; onExit: () => void; soundEnabled: boolean; toggleSound: () => void; openManage: () => void; openResults: () => void }) {
+function MenuSheet({ state, me, pending, send, onClose, onExit, soundEnabled, toggleSound, chipSound, toggleChips, openManage, openResults }: { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean; onClose: () => void; onExit: () => void; soundEnabled: boolean; toggleSound: () => void; chipSound: boolean; toggleChips: () => void; openManage: () => void; openResults: () => void }) {
   const betweenHands = state.phase === 'waiting' || state.phase === 'hand-complete'
   const doCommand = (command: GameCommand) => { if (send(command)) onClose() }
   return (
@@ -785,6 +798,10 @@ function MenuSheet({ state, me, pending, send, onClose, onExit, soundEnabled, to
       <p className="sheet-note">Rooms are saved for 30 days after activity. Reconnecting preserves your seat and chips. {state.expiresAt && <>Current expiry: {new Date(state.expiresAt).toLocaleDateString()}. </>}Download the ledger to keep a permanent copy.</p>
       <div className="menu-list">
         {me.isHost && state.phase !== 'closed' && <button disabled={pending} onClick={() => doCommand({ type: 'set-room-lock', locked: !state.joinsLocked })}><span className="menu-icon"><UsersRound size={19} /></span><div><strong>{state.joinsLocked ? 'Reopen joining' : 'Lock joining'}</strong><small>{state.joinsLocked ? 'Table is locked. Existing players can still reconnect.' : 'Anyone with the code can join. Locks automatically at the first hand.'}</small></div></button>}
+        <button onClick={toggleChips} aria-pressed={chipSound}>
+          <span className="menu-icon">{chipSound ? <Volume2 size={19} /> : <VolumeX size={19} />}</span>
+          <div><strong>Chip sound: {chipSound ? 'on' : 'off'}</strong><small>Play the chips on this device when you go all-in.</small></div>
+        </button>
         <button onClick={toggleSound} aria-pressed={soundEnabled}><span className="menu-icon">{soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}</span><div><strong>Turn alerts: {soundEnabled ? 'on' : 'off'}</strong><small>A soft sound while this app is open; vibration where supported.</small></div></button>
         {state.phase !== 'closed' && <button onClick={openManage}><span className="menu-icon"><UsersRound size={19} /></span><div><strong>Seats & host controls</strong><small>Change seats, transfer hosting, or review a correction.</small></div><ChevronRight size={18} /></button>}
         <button onClick={openResults}><span className="menu-icon"><Flag size={19} /></span><div><strong>{state.phase === 'closed' ? 'Final results' : 'End-of-night results'}</strong><small>Review buy-ins, cash-outs, and the session summary.</small></div><ChevronRight size={18} /></button>
