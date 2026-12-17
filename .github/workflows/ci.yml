@@ -1,0 +1,37 @@
+name: Verify poker app
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POKER_SMOKE_URL: http://127.0.0.1:5176
+      WRANGLER_LOG_PATH: /tmp/wrangler-ci.log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Start isolated local server
+        run: |
+          npm run dev -- --port 5176 > /tmp/poker-dev.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$POKER_SMOKE_URL" > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/poker-dev.log
+          exit 1
+      - run: npm run smoke
+      - run: npm run smoke:session
+      - run: npm run smoke:hardening
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-traces
+          path: test-results/
