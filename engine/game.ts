@@ -523,7 +523,9 @@ function advanceAfterAction(state: RoomState, actorId: string) {
   }
 
   const active = actionablePlayers(state)
-  const soleMatched = active.length === 1 && hand.streetContributions[active[0]] >= hand.currentBet
+  // A short all-in blind can leave the bet above what anyone still in the hand has put in.
+  const soleMatched = active.length === 1
+    && remaining.every((id) => hand.totalContributions[id] <= hand.totalContributions[active[0]])
   const nextActor = soleMatched ? null : nextNeedingAction(state, actorId)
   if (nextActor) {
     hand.actorPlayerId = nextActor
@@ -637,23 +639,19 @@ function clockwiseFromDealer(state: RoomState, ids: string[]) {
     .map((player) => player.id)
 }
 
+// Only players still in the hand split a pot. Folded chips fill the pots they reach.
 export function buildPots(hand: HandState): Pot[] {
   const contributions = Object.entries(hand.totalContributions).filter(([, amount]) => amount > 0)
-  const levels = [...new Set(contributions.map(([, amount]) => amount))].sort((a, b) => a - b)
-  const pots: Pot[] = []
-  let previous = 0
-  for (const level of levels) {
-    const contributors = contributions.filter(([, amount]) => amount >= level).map(([id]) => id)
-    const amount = (level - previous) * contributors.length
-    if (amount > 0) {
-      pots.push({
-        amount,
-        eligiblePlayerIds: contributors.filter((id) => !hand.foldedPlayerIds.includes(id)),
-      })
+  const live = contributions.filter(([id]) => !hand.foldedPlayerIds.includes(id))
+  const levels = [...new Set(live.map(([, amount]) => amount))].sort((a, b) => a - b)
+  return levels.map((level, index) => {
+    const from = levels[index - 1] ?? 0
+    const to = index === levels.length - 1 ? Infinity : level
+    return {
+      amount: contributions.reduce((sum, [, amount]) => sum + Math.max(0, Math.min(amount, to) - from), 0),
+      eligiblePlayerIds: live.filter(([, amount]) => amount >= level).map(([id]) => id),
     }
-    previous = level
-  }
-  return pots.filter((pot) => pot.eligiblePlayerIds.length > 0)
+  })
 }
 
 function requestRebuy(state: RoomState, actorId: string, amount: number) {

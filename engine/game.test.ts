@@ -163,4 +163,25 @@ describe('pot construction properties', () => {
       },
     ), { numRuns: 1000 })
   })
+
+  it('keeps one pot when the small blind folds and nobody is all-in', () => {
+    let state = begin(room(3))
+    state = applyCommand(state, 'host', { type: 'call' })
+    state = applyCommand(state, 'p1', { type: 'fold' })
+    state = applyCommand(state, 'p2', { type: 'check' })
+    expect(state.hand?.pots).toEqual([{ amount: 25, eligiblePlayerIds: ['host', 'p2'] }])
+  })
+
+  it('never asks a player to call when a short all-in blind is already covered', () => {
+    let state = room(3, { ante: 10 })
+    const blind = state.players.find((player) => player.id === 'p2')!
+    blind.stack = blind.buyIn = 1
+    state = applyCommand(begin(state), 'host', { type: 'fold' })
+    expect(state.phase).toBe('runout')
+    expect(state.hand?.pots).toEqual([
+      { amount: 3, eligiblePlayerIds: ['p1', 'p2'] },
+      { amount: 18, eligiblePlayerIds: ['p1'] },
+    ])
+    expect(roomChipBalance(state).balanced).toBe(true)
+  })
 })
