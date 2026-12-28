@@ -1,26 +1,40 @@
 name: Verify poker app
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Set JJ_CI to github to send new jobs to hosted Linux.
+    runs-on: >-
+      ${{ github.repository_id == '1500365558' && vars.JJ_CI != 'github' &&
+            (github.event_name != 'pull_request' || github.event.pull_request.head.repo.id == github.event.repository.id) &&
+            format('jj-ci-{0}-{1}', github.run_id, github.run_attempt) || 'ubuntu-latest' }}
     timeout-minutes: 15
     env:
       POKER_SMOKE_URL: http://127.0.0.1:5176
+      WRANGLER_SEND_METRICS: 'false'
       WRANGLER_LOG_PATH: /tmp/wrangler-ci.log
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.environment == 'github-hosted'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - if: runner.environment == 'github-hosted'
+        run: npx playwright install --with-deps chromium
+      - name: Check the VM browser matches the lockfile
+        if: runner.environment == 'self-hosted'
+        run: node -e "require('fs').accessSync(require('playwright').chromium.executablePath(), require('fs').constants.X_OK)"
       - name: Start isolated local server
         run: |
           npm run dev -- --port 5176 > /tmp/poker-dev.log 2>&1 &
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -fsS "$POKER_SMOKE_URL" > /dev/null; then exit 0; fi
             sleep 1
           done
