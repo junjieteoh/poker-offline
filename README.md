@@ -26,7 +26,7 @@ It plays No-Limit Texas Hold'em cash games for 2 to 10 players, and helps when a
 
 ## Run it yourself
 
-You need Node.js 22.12 or newer.
+You need Node.js 22.19 or newer.
 
 ```bash
 git clone https://github.com/junjieteoh/poker-offline.git
