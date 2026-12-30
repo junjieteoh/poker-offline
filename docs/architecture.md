@@ -73,5 +73,5 @@ A deploy restarts every open table at once, set by `code_update_strategy` in `wr
 | `src/home/`   | Create or join a table                                              |
 | `src/room/`   | The table, betting controls, live connection, sounds                |
 | `src/sheets/` | Panels: raise, showdown, ledger, menu, host controls, results       |
-| `src/styles/` | One stylesheet for each area of the app                             |
+| `src/styles/` | All colors and sizes in `theme.css`, then one file for each area    |
 | `tests/`      | A ten-player night and phone-sized browser tests                    |

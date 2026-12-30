@@ -1,168 +1,143 @@
 .control-dock {
-  animation: console-arrive 0.45s 0.14s var(--ease-out) both;
   z-index: 20;
-  min-height: 106px;
-  margin: 0 auto 8px;
-  border: 1px solid rgba(231, 220, 191, 0.13);
   width: min(760px, calc(100% - 32px));
-  background: #0e2922;
-  box-shadow: none;
-  border-color: #547049;
-  border-radius: 14px;
-  padding: 16px;
+  margin: 0 auto 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-large);
+  background: var(--inset);
+  animation: rise 0.45s 0.14s var(--ease-out) both;
 }
 
 .control-dock:has(.waiting-control) {
-  width: min(520px, calc(100% - 24px));
-  min-height: 0;
-  padding: 0;
+  width: min(520px, calc(100% - 32px));
+  padding: 5px 14px;
 }
 
-.control-dock:has(.waiting-control) .waiting-control {
-  min-height: 54px;
+.control-dock .primary-button {
+  min-height: 50px;
 }
 
 .waiting-control {
-  min-height: 70px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  color: #c8d6bf;
-  font-size: 14px;
+  gap: 10px;
+  min-height: 46px;
+  color: var(--soft);
+  font-size: var(--text-small);
 }
 
-.waiting-control button {
-  min-height: 38px;
-  margin-left: 8px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  color: #082319;
-  background: var(--green);
-  font-weight: 800;
+.waiting-control .primary-button {
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: var(--text-small);
 }
 
 .waiting-control--detail > div {
-  min-width: 0;
   display: grid;
-  gap: 4px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .waiting-control--detail small {
-  max-width: 350px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #a4b99e;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: var(--text-label);
 }
 
-.dealer-task {
-  min-height: 70px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding-left: 7px;
-}
-
-.dealer-task > div {
-  display: grid;
-  gap: 3px;
-}
-
-.dealer-task strong {
-  font-size: 13px;
-}
-
-.dealer-task button,
-.next-hand-control button {
-  min-width: 175px;
-  min-height: 50px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #6ce0a4;
-  font-weight: 900;
-  background: var(--green);
-  color: #17311e;
-  border-color: #aabe79;
-  font-size: 14px;
-  border-radius: 9px;
-}
-
-.task-kicker {
-  color: var(--green);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
+.dealer-task,
 .next-hand-control {
-  min-height: 70px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 14px;
+  min-height: 56px;
 }
 
-.action-dock {
+.dealer-task > div,
+.result-summary {
   display: grid;
-  gap: 9px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dealer-task .primary-button,
+.next-hand-control .primary-button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 148px;
+}
+
+.dealer-task strong,
+.result-summary p {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.result-summary p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.task-kicker,
+.result-summary > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--lime);
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .action-context {
   display: flex;
   align-items: end;
   justify-content: space-between;
-  padding: 0 2px 8px;
+  gap: 12px;
+  padding: 0 2px 12px;
 }
 
 .action-context__turn {
-  display: grid !important;
-  gap: 5px !important;
-  text-align: left !important;
+  display: grid;
+  gap: 3px;
 }
 
 .action-context__turn > span {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
-  color: #c6d9b3;
-  font-size: 11px;
-  text-transform: none;
-  letter-spacing: 0;
+  color: var(--soft);
+  font-size: var(--text-small);
 }
 
 .action-context__turn > strong {
-  font-weight: 700;
-  font-size: 21px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--green);
+  color: var(--lime);
+  font-size: var(--text-title);
+  line-height: 1.1;
 }
 
 .action-context__pot {
-  display: flex !important;
+  display: flex;
   align-items: baseline;
-  gap: 5px !important;
-  color: #858b86;
-  text-align: right;
-  text-transform: uppercase;
-}
-
-.action-context__pot span {
-  font-size: 10px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 
 .action-context__pot strong {
-  color: #edf2ee;
-  font-weight: 700;
-  font-size: 17px;
+  color: var(--ink);
+  font-size: var(--text-body);
 }
 
 .action-buttons {
@@ -172,226 +147,49 @@
 }
 
 .action {
-  border: 1px solid transparent;
-  border-radius: 10px;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  transition:
-    transform 0.14s var(--ease-out),
-    filter 0.14s,
-    border-color 0.15s;
-  min-height: 54px;
-  font-weight: 600;
-  box-shadow: none;
+  padding-inline: 4px;
+  white-space: nowrap;
 }
 
 .action:active {
-  transform: translateY(1px) scale(0.985);
   filter: brightness(0.92);
-}
-
-.action:disabled {
-  opacity: 0.45;
+  transform: translateY(1px) scale(0.985);
 }
 
 .action--fold {
   background: transparent;
-  color: #f4d4cf;
-  border-color: #8e7c68;
-}
-
-.action--call,
-.action--raise {
-  background: var(--green);
-  color: #17311e;
-  border-color: #aabe79;
-}
-
-.result-summary {
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-  padding-left: 6px;
-}
-
-.result-summary > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--green);
-  font-size: 9px;
-  font-weight: 850;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.result-summary > span svg {
-  padding: 2px;
-  border-radius: 50%;
-  color: #052219;
-  background: var(--green);
-}
-
-.result-summary p {
-  margin: 0;
-  overflow: hidden;
-  color: #d4e4dd;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .control-dock {
-    min-height: 0;
-    margin: 0;
-    border: 1px solid rgba(231, 220, 191, 0.2);
-  }
-
-  .control-dock:has(.waiting-control) {
-    width: 100%;
-    padding: 0;
-    border-right: 0;
-    border-left: 0;
-    border-radius: 0;
-  }
-
-  .control-dock:has(.waiting-control) .waiting-control {
-    min-height: 46px;
-  }
-
-  .waiting-control {
-    min-height: 46px;
-  }
-
-  .dealer-task {
-    min-height: 66px;
-    padding-left: 4px;
-    gap: 8px;
-  }
-
-  .dealer-task > div {
-    max-width: 48%;
-  }
-
-  .dealer-task button {
-    min-width: 142px;
-    min-height: 50px;
-  }
-
-  .next-hand-control button {
-    min-width: 142px;
-    min-height: 50px;
-  }
-
-  .next-hand-control .result-summary {
-    max-width: calc(100% - 150px);
-  }
-
-  .next-hand-control p {
-    max-width: 100%;
-    display: -webkit-box;
-    overflow: hidden;
-    white-space: normal;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .action-context {
-    min-height: 42px;
-  }
-
-  .action-buttons {
-    gap: 8px;
-  }
-
-  .action {
-    border-radius: 10px;
-    font-size: 15px;
-  }
-}
-
-@media (max-height: 760px) {
-  .control-dock {
-    min-height: 78px;
-  }
-
-  .waiting-control {
-    min-height: 58px;
-  }
-
-  .dealer-task {
-    min-height: 58px;
-  }
-
-  .next-hand-control {
-    min-height: 58px;
-  }
 }
 
 @media (max-width: 700px) {
-  .control-dock {
-    width: calc(100% - 24px);
-    border-radius: 14px;
-    position: relative;
-    margin: 0 auto;
-    padding: 10px 12px;
-  }
-
+  .control-dock,
   .control-dock:has(.waiting-control) {
     width: calc(100% - 24px);
-    border: 1px solid #547049;
-    border-radius: 12px;
+    margin-bottom: 0;
   }
 
-  .waiting-control {
-    padding: 8px;
-    font-size: 12px;
-  }
-
-  .waiting-control--detail small {
-    max-width: 240px;
-  }
-
-  .dealer-task strong {
-    font-size: 12px;
-    line-height: 1.5;
-  }
-
-  .dealer-task button {
-    min-width: 136px;
-    font-size: 13px;
-  }
-
-  .next-hand-control button {
-    min-width: 136px;
-    font-size: 13px;
-  }
-
-  .action-context__turn > strong {
-    font-size: 20px;
+  .control-dock {
+    padding: 9px 12px;
   }
 
   .action-context {
-    min-height: 38px;
-    padding-bottom: 4px;
-  }
-
-  .action {
-    font-size: 15px;
-    min-height: 52px;
+    padding-bottom: 9px;
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) {
-  .control-dock {
+@media (max-width: 374px) {
+  .dealer-task .primary-button,
+  .next-hand-control .primary-button {
+    min-width: 0;
+    font-size: var(--text-small);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .control-dock,
+  .control-dock:has(.waiting-control) {
     grid-column: 2;
     grid-row: 2 / 4;
-    width: calc(100% - 16px);
     align-self: center;
-  }
-
-  .control-dock:has(.waiting-control) {
     width: calc(100% - 16px);
   }
 
@@ -399,19 +197,5 @@
   .next-hand-control {
     flex-direction: column;
     align-items: stretch;
-    padding: 0;
-  }
-
-  .dealer-task > div {
-    max-width: none;
-  }
-
-  .next-hand-control .result-summary {
-    max-width: none;
-  }
-
-  .action {
-    min-height: 48px;
-    font-size: 14px;
   }
 }

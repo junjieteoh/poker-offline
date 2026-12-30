@@ -131,7 +131,7 @@ export function RaiseSheet({
         />
         <span>{formatChips(actions.maximumTo)}</span>
       </div>
-      <button className="sheet-primary" disabled={pending} onClick={submit}>
+      <button className="primary-button sheet-primary" disabled={pending} onClick={submit}>
         {isAllIn
           ? `All-in ${formatChips(clamped)}`
           : `${state.hand?.currentBet ? 'Raise' : 'Bet'} to ${formatChips(clamped)}`}

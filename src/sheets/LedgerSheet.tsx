@@ -67,7 +67,7 @@ export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () 
                 )
               })}
           </div>
-          <button className="export-button" onClick={downloadCsv}>
+          <button className="secondary-button" onClick={downloadCsv}>
             <CircleDollarSign size={17} /> Download ledger CSV
           </button>
         </>

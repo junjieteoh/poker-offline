@@ -1,0 +1,62 @@
+/* Every color, text size and corner in the app. Other files use these names and never a value of their own. */
+:root {
+  --page: #102d26;
+  --inset: #0b211b;
+  --raised: #1b3c2f;
+  --hover: #294737;
+  --line: #365348;
+  --line-strong: #617451;
+
+  --ivory: #f6f3e9;
+  --ink: var(--ivory);
+  --soft: #c8d7c0;
+  --muted: #a7bab0;
+
+  --lime: #d8ef87;
+  --on-lime: #17311e;
+  --glow: #d8ef8726;
+  --gold: #e4bb67;
+  --red: #f08b8d;
+  --red-deep: #3c2022;
+
+  --felt: #285d40;
+  --felt-deep: #1c4833;
+  --rail: #263c2f;
+
+  --shadow: #00000059;
+  --scrim: #000000c7;
+
+  --text-label: 11px;
+  --text-small: 13px;
+  --text-body: 16px;
+  --text-title: 20px;
+  --text-stat: 26px;
+  --text-heading: 34px;
+  --text-number: 46px;
+  --text-display: 58px;
+
+  --round: 10px;
+  --round-large: 14px;
+  --round-sheet: 20px;
+  --round-full: 99px;
+
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: dark;
+}
+
+/* The ivory card on the home page. The same parts, with dark text on a light surface. */
+.setup-card {
+  --page: var(--ivory);
+  --inset: transparent;
+  --raised: #fffef8;
+  --line: #c5cab9;
+  --line-strong: #87947b;
+  --ink: var(--on-lime);
+  --soft: #46604d;
+  --muted: #56675a;
+
+  color-scheme: light;
+}
