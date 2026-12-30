@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addGuest, applyCommand, createRoomState } from '../engine/game'
+import { addGuest, applyCommand, createRoomState } from '../../engine/game'
 import { newShove } from './use-all-in'
 
 function shortStackTable() {

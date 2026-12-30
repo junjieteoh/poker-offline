@@ -236,11 +236,6 @@ function setParticipation(state: RoomState, actorId: string, sittingOut: boolean
   return record(next, actorId, sittingOut ? 'sit-out' : 'return', `${player.name} will ${sittingOut ? 'sit out' : 'return'} next hand.`)
 }
 
-function seatedInOrder(state: RoomState) {
-  return state.players
-    .filter((player) => player.seat !== null)
-    .sort((a, b) => (a.seat as number) - (b.seat as number))
-}
 
 export function eligibleForNextHand(player: Player) {
   const sittingOut = player.returnNext ? false : player.sitOutNext || player.sittingOut

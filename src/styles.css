@@ -36,7 +36,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(56, 229, 159
 .brand--compact .brand__mark { width: 34px; height: 34px; border-radius: 6px; }
 
 .home-shell { min-height: 100dvh; position: relative; overflow: hidden; background: #030403; }
-.home-shell::before { content: ''; position: absolute; inset: 0; background: url('/forest-entry-private-club-v3.png') right center / auto 100% no-repeat; opacity: .82; pointer-events: none; }
 .home-nav { position: relative; z-index: 1; width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0; }
 .hero { position: relative; z-index: 1; width: min(1180px, calc(100% - 40px)); margin: 70px auto 92px; display: grid; grid-template-columns: 1.18fr .82fr; gap: clamp(48px, 7vw, 94px); align-items: center; }
 .hero h1 { max-width: 650px; margin: 0 0 28px; font-family: var(--serif); font-size: clamp(54px, 5.3vw, 74px); font-weight: 500; line-height: .99; letter-spacing: -.048em; text-wrap: balance; }
@@ -291,7 +290,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(56, 229, 159
 
 @media (max-width: 600px) {
   .home-shell { overflow: auto; }
-  .home-shell::before { background-position: 49% center; background-size: auto 100%; opacity: .88; }
   .home-nav { width: calc(100% - 56px); padding: 24px 0 10px; }
   .home-nav .brand small { display: none; }
   .hero { width: min(100% - 56px, 500px); margin-top: 42px; margin-bottom: 10px; gap: 22px; }

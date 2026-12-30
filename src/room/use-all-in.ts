@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { renderChips } from './chip-sound'
-import type { HandAction, RoomState } from '../shared/types'
+import type { HandAction, RoomState } from '../../shared/types'
 
 const preference = 'poker-offline:chip-sound'
 

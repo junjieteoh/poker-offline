@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RoomState } from '../shared/types'
+import type { RoomState } from '../../shared/types'
 
 export function useTurnAlert(state: RoomState | null, playerId: string) {
   const [enabled, setEnabled] = useState(false)

@@ -10,7 +10,6 @@ button:focus-visible, input:focus-visible { outline:3px solid #d8ef87; outline-o
 .brand strong { font-family:var(--serif); font-size:27px; font-weight:500; }
 .brand small { color:#b6c8be; font-size:12px; }
 .home-shell { background:#102d26; display:flex; flex-direction:column; }
-.home-shell::before { display:none; }
 .home-nav { width:min(1200px, calc(100% - 96px)); padding:30px 0; border-bottom:1px solid #3a5549; }
 .hero { width:min(1200px, calc(100% - 96px)); grid-template-columns:1.1fr 1fr; gap:70px; margin:46px auto; flex:1; }
 .hero h1 { font-size:clamp(54px, 5.7vw, 82px); line-height:1.02; letter-spacing:-.04em; margin-bottom:26px; }

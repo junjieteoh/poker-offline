@@ -12,7 +12,3 @@ coverage/
 
 test-results/
 playwright-report/
-
-# Local playback captures and embedded test recordings
-design/qa/all-in.mp4
-design/qa/test-replay.html

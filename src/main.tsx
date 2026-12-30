@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import './styles.css'
-import './redesign.css'
+import './theme.css'
 
 let updateAvailable = false
 const updateServiceWorker = registerSW({ immediate: true, onNeedRefresh() { updateAvailable = true; maybeUpdate() } })

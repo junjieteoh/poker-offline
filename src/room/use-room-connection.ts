@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ClientCommandMessage, GameCommand, RoomSession, RoomState, ServerMessage } from '../shared/types'
+import type { ClientCommandMessage, GameCommand, RoomSession, RoomState, ServerMessage } from '../../shared/types'
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'offline'
 
