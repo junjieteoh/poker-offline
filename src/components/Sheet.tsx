@@ -47,8 +47,8 @@ export function Sheet({
           'button:not(:disabled), input:not(:disabled), a[href], [tabindex="0"]',
         ),
       ].filter((element) => element.getClientRects().length)
-      const first = items[0],
-        last = items[items.length - 1]
+      const first = items[0]
+      const last = items[items.length - 1]
       if (!first) {
         event.preventDefault()
         return

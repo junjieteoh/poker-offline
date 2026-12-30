@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { formatChips } from '../../shared/format'
-import type { GameCommand } from '../../shared/protocol'
 import type { RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
+import type { Send } from '../room/use-room-connection'
 
 export function ShowdownSheet({
   state,
@@ -13,7 +13,7 @@ export function ShowdownSheet({
 }: {
   state: RoomState
   pending: boolean
-  send: (command: GameCommand) => boolean
+  send: Send
   onClose: () => void
 }) {
   const pots = state.hand?.pots ?? []

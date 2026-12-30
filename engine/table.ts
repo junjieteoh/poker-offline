@@ -1,4 +1,4 @@
-import type { RoomEvent, RoomState } from '../shared/types'
+import type { Player, RoomEvent, RoomState } from '../shared/types'
 
 export class GameError extends Error {}
 
@@ -68,3 +68,5 @@ export function requireChipsAddUp(state: RoomState) {
     'That action failed the chip safety check. Nothing was changed; ask the host to review the ledger.',
   )
 }
+
+export const netChips = ({ cashOut, stack, buyIn }: Player) => cashOut + stack - buyIn

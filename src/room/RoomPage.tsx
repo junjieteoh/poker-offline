@@ -9,9 +9,7 @@ import { LiveRoom } from './LiveRoom'
 
 export function RoomPage({ code, onExit }: { code: string; onExit: () => void }) {
   const [session, setSession] = useState<RoomSession | null>(() => loadSession(code))
-  const [joinName, setJoinName] = useState(
-    () => sessionStorage.getItem(`poker-offline:join-name:${code}`) ?? '',
-  )
+  const [joinName, setJoinName] = useState('')
   const [joining, setJoining] = useState(false)
   const [error, setError] = useState('')
 
@@ -25,7 +23,6 @@ export function RoomPage({ code, onExit }: { code: string; onExit: () => void })
         body: JSON.stringify({ name: joinName }),
       })
       saveSession(result)
-      sessionStorage.removeItem(`poker-offline:join-name:${code}`)
       setSession(result)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not join the room.')

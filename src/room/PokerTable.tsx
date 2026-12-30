@@ -1,55 +1,53 @@
 import type { CSSProperties } from 'react'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
+import { tableIsBetweenHands } from '../../engine/table'
 import { formatChips } from '../../shared/format'
-import type { GameCommand } from '../../shared/protocol'
-import type { HandAction, Player, RoomPhase, RoomState } from '../../shared/types'
+import type { HandAction, HandState, Player, RoomPhase, RoomState } from '../../shared/types'
 import { AllInPush } from './AllInPush'
+import type { Send } from './use-room-connection'
 
-const seatPosition = (seat: number, mySeat: number | null, maxSeats: number) => {
-  const baseSeat = mySeat ?? 0
-  const relative = (seat - baseSeat + maxSeats) % maxSeats
-  const angle = Math.PI / 2 + relative * ((Math.PI * 2) / maxSeats)
-  const x = Math.cos(angle)
-  const y = Math.sin(angle)
-  const mobileSeat =
-    maxSeats === 10
-      ? [
-          [50, 88],
-          [16, 80],
-          [14, 60],
-          [14, 40],
-          [16, 20],
-          [50, 8],
-          [84, 20],
-          [86, 40],
-          [86, 60],
-          [84, 80],
-        ][relative]
-      : null
+/** Left and top in percent on a phone, clockwise from the player holding it. */
+const PHONE_SEATS = [
+  [50, 88],
+  [16, 80],
+  [14, 60],
+  [14, 40],
+  [16, 20],
+  [50, 8],
+  [84, 20],
+  [86, 40],
+  [86, 60],
+  [84, 80],
+]
+
+function seatPosition(seat: number, mySeat: number | null) {
+  const place = (seat - (mySeat ?? 0) + PHONE_SEATS.length) % PHONE_SEATS.length
+  const angle = Math.PI / 2 + place * ((Math.PI * 2) / PHONE_SEATS.length)
   return {
-    '--seat-left': `${50 + 40 * x}%`,
-    '--seat-top': `${50 + 43 * y}%`,
-    '--seat-left-mobile': `${mobileSeat?.[0] ?? 50 + 37 * x}%`,
-    '--seat-top-mobile': `${mobileSeat?.[1] ?? 48 + 38 * y}%`,
-    '--bet-x': `${-x * 54}px`,
-    '--bet-y': `${-y * 48}px`,
-    '--bet-x-mobile': `${-x * 48}px`,
-    '--bet-y-mobile': `${-y * 64}px`,
+    '--seat-left': `${50 + 40 * Math.cos(angle)}%`,
+    '--seat-top': `${50 + 43 * Math.sin(angle)}%`,
+    '--seat-left-mobile': `${PHONE_SEATS[place][0]}%`,
+    '--seat-top-mobile': `${PHONE_SEATS[place][1]}%`,
   } as CSSProperties
 }
 
-const headsUpSeatPosition = (isMe: boolean) =>
+const headsUpPosition = (isMe: boolean) =>
   ({
     '--seat-left': '50%',
     '--seat-top': isMe ? '88%' : '12%',
     '--seat-left-mobile': '50%',
     '--seat-top-mobile': isMe ? '86%' : '14%',
-    '--bet-x': isMe ? '-18px' : '18px',
-    '--bet-y': '-67px',
-    '--bet-x-mobile': isMe ? '-18px' : '18px',
-    '--bet-y-mobile': isMe ? '-80px' : '-100px',
   }) as CSSProperties
+
+const LAST_ACTION: Partial<Record<HandAction['type'], string>> = {
+  check: 'Checked',
+  call: 'Called',
+  bet: 'Bet',
+  raise: 'Raised',
+  'all-in': 'All-in',
+  fold: 'Folded',
+}
 
 export function PokerTable({
   state,
@@ -61,7 +59,7 @@ export function PokerTable({
   shove?: HandAction
   state: RoomState
   me: Player
-  send: (command: GameCommand) => boolean
+  send: Send
   pending: boolean
 }) {
   const occupied = new Map(
@@ -98,11 +96,6 @@ export function PokerTable({
           {state.hand ? (
             <>
               <div className="pot-lockup">
-                <span className="chip-stack" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
                 <strong className="pot-value">{formatChips(pot)}</strong>
               </div>
               <small>{state.phase === 'hand-complete' ? 'last pot' : 'total pot'}</small>
@@ -134,112 +127,22 @@ export function PokerTable({
           name={state.players.find((p) => p.id === shove.playerId)?.name ?? 'Player'}
         />
       )}
-      {Array.from({ length: state.settings.maxSeats }, (_, seat) => {
+      {PHONE_SEATS.map((_, seat) => {
         const player = occupied.get(seat)
-        const isActive = player?.id === state.hand?.actorPlayerId
-        const isDealer = player?.id === state.hand?.dealerPlayerId
-        const completedHand = ['hand-complete', 'reviewing', 'closed'].includes(state.phase)
-        const folded = Boolean(!completedHand && player && state.hand?.foldedPlayerIds.includes(player.id))
-        const allIn = Boolean(!completedHand && player && state.hand?.allInPlayerIds.includes(player.id))
-        const bet =
-          !completedHand && player && state.hand ? (state.hand.streetContributions[player.id] ?? 0) : 0
-        const isSmallBlind = player?.id === state.hand?.smallBlindPlayerId
-        const isBigBlind = player?.id === state.hand?.bigBlindPlayerId
-        const lastAction =
-          !completedHand && player
-            ? [...(state.hand?.actions ?? [])]
-                .reverse()
-                .find(
-                  (action) =>
-                    action.playerId === player.id &&
-                    ['fold', 'check', 'call', 'bet', 'raise', 'all-in'].includes(action.type),
-                )
-            : null
-        const participation =
-          player &&
-          (player.returnNext
-            ? 'Returning next hand'
-            : player.sitOutNext
-              ? 'Sitting out next hand'
-              : player.sittingOut
-                ? 'Sitting out'
-                : null)
-        const status =
-          participation ??
-          (folded
-            ? 'Folded'
-            : allIn
-              ? 'All-in'
-              : player?.sittingOut
-                ? 'Sitting out'
-                : lastAction
-                  ? (
-                      {
-                        check: 'Checked',
-                        call: 'Called',
-                        bet: 'Bet',
-                        raise: 'Raised',
-                        fold: 'Folded',
-                        'all-in': 'All-in',
-                      } as const
-                    )[lastAction.type as 'check' | 'call' | 'bet' | 'raise' | 'fold' | 'all-in']
-                  : null)
-        const statusAmount =
-          lastAction && ['call', 'bet', 'raise', 'all-in'].includes(lastAction.type)
-            ? (lastAction.toAmount ?? lastAction.amount)
-            : null
+        const headsUp = player && occupied.size === 2
         return (
           <div
-            className={`seat-wrap ${occupied.size === 2 && player ? 'seat-wrap--heads-up' : ''}`}
-            style={
-              player && occupied.size === 2
-                ? headsUpSeatPosition(player.id === me.id)
-                : seatPosition(seat, me.seat, state.settings.maxSeats)
-            }
+            className={`seat-wrap ${headsUp ? 'seat-wrap--heads-up' : ''}`}
+            style={headsUp ? headsUpPosition(player.id === me.id) : seatPosition(seat, me.seat)}
             data-shoving={player && shove?.playerId === player.id ? true : undefined}
             key={seat}
           >
             {player ? (
-              <motion.div
-                layout
-                className={`seat ${bet > 0 ? 'seat--has-contribution' : ''} ${player.id === me.id ? 'seat--me' : ''} ${isActive ? 'seat--active' : ''} ${folded ? 'seat--folded' : ''} ${player.sittingOut ? 'seat--out' : ''}`}
-              >
-                <span className="seat__avatar">
-                  {player.name.slice(0, 1).toUpperCase()}
-                  <i className={`presence ${player.connected ? 'presence--online' : ''}`} />
-                </span>
-                <div className="seat__content">
-                  <div className="seat__top">
-                    <strong>{player.id === me.id ? 'You' : player.name}</strong>
-                    {isBigBlind && <span className="position-badge">BB</span>}
-                    {isSmallBlind && bet === 0 && <span className="position-badge">SB</span>}
-                  </div>
-                  <span className="seat__stack">{formatChips(player.stack)}</span>
-                  {state.phase === 'waiting' && (
-                    <small className="seat-number">
-                      Seat {seat + 1}
-                      {player.isHost ? ' · Host' : ''}
-                    </small>
-                  )}
-                  {status && (
-                    <small className="seat__status">
-                      {status}
-                      {statusAmount ? ` ${formatChips(statusAmount)}` : ''}
-                    </small>
-                  )}
-                  {bet > 0 && (
-                    <span className="seat__contribution">
-                      {isSmallBlind && <span className="position-badge">SB</span>}
-                      <strong>{formatChips(bet)}</strong>
-                    </span>
-                  )}
-                </div>
-                {isDealer && <span className="dealer-chip">D</span>}
-              </motion.div>
+              <Seat player={player} state={state} isMe={player.id === me.id} />
             ) : (
               <button
                 className="empty-seat"
-                disabled={me.seat !== null || pending || !['waiting', 'hand-complete'].includes(state.phase)}
+                disabled={me.seat !== null || pending || !tableIsBetweenHands(state)}
                 onClick={() => send({ type: 'take-seat', seat })}
                 aria-label={`Take seat ${seat + 1}`}
               >
@@ -252,6 +155,69 @@ export function PokerTable({
       })}
     </section>
   )
+}
+
+function Seat({ player, state, isMe }: { player: Player; state: RoomState; isMe: boolean }) {
+  const { hand } = state
+  const handIsOver = ['hand-complete', 'reviewing', 'closed'].includes(state.phase)
+  const bet = (!handIsOver && hand?.streetContributions[player.id]) || 0
+  const folded = !handIsOver && hand?.foldedPlayerIds.includes(player.id)
+  const isSmallBlind = player.id === hand?.smallBlindPlayerId
+  const status = participation(player) ?? (handIsOver ? undefined : lastAction(player, hand))
+  const className = [
+    'seat',
+    bet > 0 && 'seat--has-contribution',
+    isMe && 'seat--me',
+    player.id === hand?.actorPlayerId && 'seat--active',
+    folded && 'seat--folded',
+    player.sittingOut && 'seat--out',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <motion.div layout className={className}>
+      <span className="seat__avatar">
+        {player.name.slice(0, 1).toUpperCase()}
+        <i className={`presence ${player.connected ? 'presence--online' : ''}`} />
+      </span>
+      <div className="seat__content">
+        <div className="seat__top">
+          <strong>{isMe ? 'You' : player.name}</strong>
+          {player.id === hand?.bigBlindPlayerId && <span className="position-badge">BB</span>}
+          {isSmallBlind && bet === 0 && <span className="position-badge">SB</span>}
+        </div>
+        <span className="seat__stack">{formatChips(player.stack)}</span>
+        {state.phase === 'waiting' && (
+          <small className="seat-number">
+            Seat {player.seat! + 1}
+            {player.isHost ? ' · Host' : ''}
+          </small>
+        )}
+        {status && <small className="seat__status">{status}</small>}
+        {bet > 0 && (
+          <span className="seat__contribution">
+            {isSmallBlind && <span className="position-badge">SB</span>}
+            <strong>{formatChips(bet)}</strong>
+          </span>
+        )}
+      </div>
+      {player.id === hand?.dealerPlayerId && <span className="dealer-chip">D</span>}
+    </motion.div>
+  )
+}
+
+function participation(player: Player) {
+  if (player.returnNext) return 'Returning next hand'
+  if (player.sitOutNext) return 'Sitting out next hand'
+  if (player.sittingOut) return 'Sitting out'
+}
+
+function lastAction({ id }: Player, hand: HandState | null) {
+  const last = hand?.actions.findLast((action) => action.playerId === id && action.type in LAST_ACTION)
+  const label = hand?.allInPlayerIds.includes(id) ? 'All-in' : last && LAST_ACTION[last.type]
+  if (!last || last.type === 'check' || last.type === 'fold') return label
+  return `${label} ${formatChips(last.toAmount ?? last.amount)}`
 }
 
 function phaseName(phase: RoomPhase) {

@@ -10,8 +10,8 @@ export function useTurnAlert(state: RoomState | null, playerId: string) {
   const chirp = () => {
     const context = audio.current
     if (!context || context.state !== 'running') return
-    const oscillator = context.createOscillator(),
-      gain = context.createGain()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
     oscillator.connect(gain)
     gain.connect(context.destination)
     oscillator.frequency.value = 660

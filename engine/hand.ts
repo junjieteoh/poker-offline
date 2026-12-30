@@ -186,6 +186,8 @@ export function act(
   return advanceAfterAction(next, actorId)
 }
 
+export type LegalActions = NonNullable<ReturnType<typeof legalActions>>
+
 export function legalActions(state: RoomState, playerId: string) {
   const hand = state.hand
   const player = state.players.find((candidate) => candidate.id === playerId)
