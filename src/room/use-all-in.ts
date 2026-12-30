@@ -85,7 +85,11 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
   }, [connected, state, playerId, enabled])
   useEffect(() => {
     if (!shove) return
-    const timer = window.setTimeout(() => setShove(undefined), 1550)
+    // Clear only this one: another all-in can arrive just as the timer ends.
+    const timer = window.setTimeout(
+      () => setShove((current) => (current === shove ? undefined : current)),
+      1550,
+    )
     return () => window.clearTimeout(timer)
   }, [shove])
   useEffect(() => {
