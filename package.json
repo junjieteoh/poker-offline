@@ -7,7 +7,7 @@
   "repository": "github:junjieteoh/poker-offline",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "type": "module",
   "scripts": {

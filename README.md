@@ -18,7 +18,7 @@ Play poker with a real deck and no chips. Your phones keep the stacks and run th
 It plays No-Limit Texas Hold'em cash games for 2 to 10 players, and helps when a night gets messy:
 
 - **All-ins:** it works out side pots, split pots, uncalled bets and the odd chip.
-- **Mistakes:** you can undo your last action for five seconds. The host can reverse the last action or move chips, and everyone sees the reason.
+- **Mistakes:** you can take back a bet or a fold for five seconds. The host can reverse the last action or move chips, and everyone sees the reason.
 - **Bad signal:** a phone that drops out gets its seat and its stack back.
 - **Going home:** everyone confirms their result, and you can download the ledger.
 
@@ -26,7 +26,7 @@ It plays No-Limit Texas Hold'em cash games for 2 to 10 players, and helps when a
 
 ## Run it yourself
 
-You need Node.js 22 or newer.
+You need Node.js 22.12 or newer.
 
 ```bash
 git clone https://github.com/junjieteoh/poker-offline.git

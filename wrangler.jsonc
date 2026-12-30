@@ -16,6 +16,10 @@
         "class_name": "PokerRoom",
       },
     ],
+    // By default a busy table keeps its old code for up to 5 minutes, and the new server cannot talk to it.
+    "code_update_strategy": {
+      "mode": "immediate",
+    },
   },
   "migrations": [
     {

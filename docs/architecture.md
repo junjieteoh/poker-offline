@@ -26,7 +26,7 @@ Each table saves one value under the key `record`:
 | `state`             | What the phones show: nicknames, seats, chips, the current hand, and the last 100 lines of history |
 | `sessions`          | The secret token of each player                                                                    |
 | `processedCommands` | The IDs of the last 300 actions, so that a repeated one is recognized                              |
-| `undoSnapshot`      | The table before the last bet, so that it can be reversed                                          |
+| `undoSnapshot`      | The table before the last bet, fold or award, so that it can be reversed                           |
 
 It is one value and not several SQL tables because every action reads and changes it as a whole, and nothing ever searches it. Saving it once also means that the chips and the history can never disagree.
 
@@ -60,6 +60,8 @@ The service worker caches the app's files so that it opens quickly. It does not 
 ## Changing what is stored
 
 A table can be weeks old, so a new version must be able to open one saved by an older version. When you add a field to `RoomState`, give it a value in `withDefaults` in `worker/room.ts`, and extend the test "opens a room that an earlier version saved". Phones can also run an older copy of the app for a while, so do not rename or remove a field that the app reads.
+
+A deploy restarts every open table at once, set by `code_update_strategy` in `wrangler.jsonc`. The table loads its last saved state, and the phones reconnect by themselves.
 
 ## Code map
 
