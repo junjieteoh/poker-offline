@@ -1,23 +1,29 @@
 import { useEffect, useState } from 'react'
-import { formatChips } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { getPlayer, tableIsBetweenHands } from '../../engine/table'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
+import type { Send } from '../room/use-room-connection'
 
-type Props = { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean }
+type Props = { state: RoomState; me: Player; pending: boolean; send: Send }
+
+const TASKS = { seats: 'My seat', host: 'Host', correction: 'Corrections' }
+type Task = keyof typeof TASKS
 
 export function ManagePanel({ state, me, pending, send }: Props) {
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const [task, setTask] = useState<'seats' | 'host' | 'correction'>('seats')
+  const [task, setTask] = useState<Task>('seats')
   const [target, setTarget] = useState('')
   const [from, setFrom] = useState(me.id)
   const [to, setTo] = useState('')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [confirm, setConfirm] = useState<GameCommand | null>(null)
-  const between = ['waiting', 'hand-complete'].includes(state.phase)
+  const between = tableIsBetweenHands(state)
   const host = state.players.find((p) => p.id === state.hostPlayerId)!
   const recoverable = !host.connected && host.disconnectedAt && now - host.disconnectedAt >= 60000
   const actor = state.players.find((p) => p.id === state.hand?.actorPlayerId)
@@ -28,36 +34,19 @@ export function ManagePanel({ state, me, pending, send }: Props) {
   return (
     <div className="session-panel">
       <div className="segmented">
-        <button
-          aria-pressed={task === 'seats'}
-          className={task === 'seats' ? 'active' : ''}
-          onClick={() => {
-            setTask('seats')
-            setConfirm(null)
-          }}
-        >
-          My seat
-        </button>
-        <button
-          aria-pressed={task === 'host'}
-          className={task === 'host' ? 'active' : ''}
-          onClick={() => {
-            setTask('host')
-            setConfirm(null)
-          }}
-        >
-          Host
-        </button>
-        <button
-          aria-pressed={task === 'correction'}
-          className={task === 'correction' ? 'active' : ''}
-          onClick={() => {
-            setTask('correction')
-            setConfirm(null)
-          }}
-        >
-          Corrections
-        </button>
+        {Object.entries(TASKS).map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={task === id}
+            className={task === id ? 'active' : ''}
+            onClick={() => {
+              setTask(id as Task)
+              setConfirm(null)
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       {task === 'seats' && (
         <>
@@ -266,17 +255,7 @@ export function ManagePanel({ state, me, pending, send }: Props) {
       )}
       {confirm && (
         <div className="confirm-panel">
-          <strong>
-            {confirm.type === 'correct-chips'
-              ? `Move ${formatChips(confirm.amount)} chips from ${source?.name} to ${destination?.name}?`
-              : confirm.type === 'transfer-host'
-                ? `Make ${state.players.find((p) => p.id === target)?.name} the host?`
-                : confirm.type === 'claim-host'
-                  ? 'Become the table host?'
-                  : confirm.type === 'host-fold'
-                    ? `Record a fold for ${actor?.name}?`
-                    : 'Restore the table to before its last action?'}
-          </strong>
+          <strong>{question(confirm, state)}</strong>
           <p>This change is visible to everyone and recorded in History.</p>
           <button
             className="sheet-primary"
@@ -294,4 +273,20 @@ export function ManagePanel({ state, me, pending, send }: Props) {
       )}
     </div>
   )
+}
+
+function question(command: GameCommand, state: RoomState) {
+  const name = (id: string) => getPlayer(state, id).name
+  switch (command.type) {
+    case 'correct-chips':
+      return `Move ${formatChips(command.amount)} chips from ${name(command.fromPlayerId)} to ${name(command.toPlayerId)}?`
+    case 'transfer-host':
+      return `Make ${name(command.playerId)} the host?`
+    case 'claim-host':
+      return 'Become the table host?'
+    case 'host-fold':
+      return `Record a fold for ${name(command.playerId)}?`
+    default:
+      return 'Restore the table to before its last action?'
+  }
 }

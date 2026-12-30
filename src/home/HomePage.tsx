@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronDown, ChevronRight, Layers, Share2, Users } from 'lucide-react'
 import { motion } from 'motion/react'
-import { formatChips } from '../../engine/game'
+import { formatChips } from '../../shared/format'
 import type { SessionResponse } from '../../shared/types'
 import { api } from '../browser/api'
 import { navigate } from '../browser/navigation'

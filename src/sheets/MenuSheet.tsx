@@ -10,9 +10,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { formatChips } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { tableIsBetweenHands } from '../../engine/table'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
+import type { Send } from '../room/use-room-connection'
 
 export function MenuSheet({
   state,
@@ -31,7 +34,7 @@ export function MenuSheet({
   state: RoomState
   me: Player
   pending: boolean
-  send: (command: GameCommand) => boolean
+  send: Send
   onClose: () => void
   onExit: () => void
   soundEnabled: boolean
@@ -41,7 +44,7 @@ export function MenuSheet({
   openManage: () => void
   openResults: () => void
 }) {
-  const betweenHands = state.phase === 'waiting' || state.phase === 'hand-complete'
+  const betweenHands = tableIsBetweenHands(state)
   const doCommand = (command: GameCommand) => {
     if (send(command)) onClose()
   }

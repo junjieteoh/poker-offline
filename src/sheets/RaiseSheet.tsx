@@ -1,9 +1,11 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { formatChips, legalActions } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import type { LegalActions } from '../../engine/hand'
+import { formatChips } from '../../shared/format'
+import type { Player, RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
 import { getBetPresets } from './bet-sizing'
+import type { Send } from '../room/use-room-connection'
 
 export function RaiseSheet({
   state,
@@ -15,9 +17,9 @@ export function RaiseSheet({
 }: {
   state: RoomState
   me: Player
-  actions: NonNullable<ReturnType<typeof legalActions>>
+  actions: LegalActions
   pending: boolean
-  send: (command: GameCommand) => boolean
+  send: Send
   onClose: () => void
 }) {
   const pot = state.hand?.pots.reduce((sum, item) => sum + item.amount, 0) ?? 0

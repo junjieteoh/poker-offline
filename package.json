@@ -7,24 +7,21 @@
   "repository": "github:junjieteoh/poker-offline",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   },
   "type": "module",
   "scripts": {
-    "poker": "python3 scripts/poker-localhost.py",
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --pretty false",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "smoke": "node scripts/multiplayer-smoke.mjs",
-    "smoke:session": "node scripts/session-smoke.mjs",
-    "deploy": "npm run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
-    "smoke:hardening": "node scripts/hardening-smoke.mjs",
-    "test:browser": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -b --pretty false",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "cf-typegen": "wrangler types --include-runtime=false",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "lucide-react": "^1.41.0",
@@ -36,6 +33,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20260906.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.4.1",
@@ -43,8 +41,8 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
-    "@vitest/coverage-v8": "^4.1.12",
     "fast-check": "^4.9.0",
+    "oxlint": "^1.100.0",
     "prettier": "^3.10.3",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",

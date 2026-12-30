@@ -16,6 +16,10 @@
         "class_name": "PokerRoom",
       },
     ],
+    // By default a busy table keeps its old code for up to 5 minutes, and the new server cannot talk to it.
+    "code_update_strategy": {
+      "mode": "immediate",
+    },
   },
   "migrations": [
     {
@@ -23,8 +27,12 @@
       "new_sqlite_classes": ["PokerRoom"],
     },
   ],
+  // Keep error logs only. Request logs would hold IP addresses and the tokens that open a seat.
   "observability": {
     "enabled": true,
+    "logs": {
+      "invocation_logs": false,
+    },
   },
   "ratelimits": [
     {

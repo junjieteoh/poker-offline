@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Check, ChevronRight, Copy, RefreshCw } from 'lucide-react'
-import { formatChips, roomChipBalance } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { netChips, roomChipBalance, tableIsBetweenHands } from '../../engine/table'
+import { formatChips, formatNet } from '../../shared/format'
+import type { Player, RoomState } from '../../shared/types'
+import type { Send } from '../room/use-room-connection'
 
-type Props = { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean }
+type Props = { state: RoomState; me: Player; pending: boolean; send: Send }
 
 export function ResultsPanel({ state, me, pending, send }: Props) {
   const [reason, setReason] = useState('')
@@ -14,17 +16,17 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
   const missing = players.filter((p) => !confirmed.includes(p.id))
   const closed = state.phase === 'closed'
   const review = state.phase === 'reviewing'
-  const between = ['waiting', 'hand-complete'].includes(state.phase)
+  const between = tableIsBetweenHands(state)
   const balance = roomChipBalance(state)
   const summary = [
     `Poker Offline · Room ${state.code}`,
     `${state.hand?.number ?? 0} hands · ${closed ? 'Final results' : 'Results for review'}`,
     ...players.map(
       (p) =>
-        `${p.name}: in ${formatChips(p.buyIn)}, out ${formatChips(p.cashOut + p.stack)}, net ${p.cashOut + p.stack - p.buyIn > 0 ? '+' : ''}${formatChips(p.cashOut + p.stack - p.buyIn)}`,
+        `${p.name}: in ${formatChips(p.buyIn)}, out ${formatChips(p.cashOut + p.stack)}, net ${formatNet(netChips(p))}`,
     ),
     'All amounts are virtual chips.',
-    [...state.events].reverse().find((e) => e.type === 'session-closed')?.message,
+    state.events.findLast((e) => e.type === 'session-closed')?.message,
   ]
     .filter(Boolean)
     .join('\n')
@@ -48,7 +50,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
       </p>
       <div className="results-list">
         {players.map((p) => {
-          const net = p.cashOut + p.stack - p.buyIn
+          const net = netChips(p)
           return (
             <div className={`result-player ${p.id === me.id ? 'result-player--me' : ''}`} key={p.id}>
               <div>
@@ -56,10 +58,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
                   {p.name}
                   {p.id === me.id ? ' (you)' : ''}
                 </strong>
-                <span className={net >= 0 ? 'positive' : 'negative'}>
-                  {net > 0 ? '+' : ''}
-                  {formatChips(net)}
-                </span>
+                <span className={net >= 0 ? 'positive' : 'negative'}>{formatNet(net)}</span>
               </div>
               <small>
                 In {formatChips(p.buyIn)} · Out {formatChips(p.cashOut + p.stack)}

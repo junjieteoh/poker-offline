@@ -1,14 +1,19 @@
 import { defineConfig } from '@playwright/test'
+
+// This starts its own server. Set POKER_URL to test one that is already running, or a deployed copy.
+const deployed = process.env.POKER_URL
+const local = 'http://127.0.0.1:5176'
+
 export default defineConfig({
   testDir: './tests',
-  timeout: 60000,
+  timeout: 60_000,
   workers: 1,
-  retries: 0,
+  forbidOnly: Boolean(process.env.CI),
   use: {
-    baseURL: process.env.POKER_SMOKE_URL ?? 'http://127.0.0.1:5176',
+    baseURL: deployed ?? local,
     viewport: { width: 390, height: 844 },
-    launchOptions: process.env.POKER_BROWSER_CHANNEL ? { channel: process.env.POKER_BROWSER_CHANNEL } : {},
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  webServer: deployed ? undefined : { command: 'npm run dev -- --port 5176', url: local },
 })

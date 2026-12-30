@@ -1,35 +1,20 @@
 import { useState } from 'react'
 import { CircleDollarSign, ShieldCheck } from 'lucide-react'
-import { formatChips, roomChipBalance } from '../../engine/game'
+import { netChips, roomChipBalance } from '../../engine/table'
+import { formatChips, formatNet } from '../../shared/format'
 import type { RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
 
 export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () => void }) {
   const [tab, setTab] = useState<'ledger' | 'log'>('ledger')
   const balance = roomChipBalance(state)
+  const players = state.players.filter((player) => player.buyIn > 0)
   const downloadCsv = () => {
     const rows = [
       ['Player', 'Buy-in', 'Cash-out', 'Stack', 'Net'],
-      ...state.players
-        .filter((player) => player.buyIn > 0)
-        .map((player) => [
-          player.name,
-          player.buyIn,
-          player.cashOut,
-          player.stack,
-          player.cashOut + player.stack - player.buyIn,
-        ]),
+      ...players.map((p) => [p.name, p.buyIn, p.cashOut, p.stack, netChips(p)]),
     ]
-    const csv = rows
-      .map((row) =>
-        row
-          .map(
-            (value) =>
-              `"${(typeof value === 'string' && /^[=+@\-]/.test(value.trimStart()) ? `'${value}` : String(value)).replaceAll('"', '""')}"`,
-          )
-          .join(','),
-      )
-      .join('\n')
+    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const anchor = document.createElement('a')
     anchor.href = url
@@ -68,20 +53,16 @@ export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () 
               <span>Stack</span>
               <span>Net</span>
             </div>
-            {[...state.players]
-              .filter((player) => player.buyIn > 0)
-              .sort((a, b) => b.cashOut + b.stack - b.buyIn - (a.cashOut + a.stack - a.buyIn))
+            {players
+              .toSorted((a, b) => netChips(b) - netChips(a))
               .map((player) => {
-                const net = player.cashOut + player.stack - player.buyIn
+                const net = netChips(player)
                 return (
                   <div className="ledger-row" key={player.id}>
                     <strong>{player.name}</strong>
                     <span>{formatChips(player.buyIn)}</span>
                     <span>{formatChips(player.stack)}</span>
-                    <span className={net >= 0 ? 'positive' : 'negative'}>
-                      {net > 0 ? '+' : ''}
-                      {formatChips(net)}
-                    </span>
+                    <span className={net >= 0 ? 'positive' : 'negative'}>{formatNet(net)}</span>
                   </div>
                 )
               })}
@@ -92,7 +73,7 @@ export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () 
         </>
       ) : (
         <div className="event-log">
-          {[...state.events].reverse().map((event) => (
+          {state.events.toReversed().map((event) => (
             <div key={event.id}>
               <span>{new Date(event.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               <p>{event.message}</p>
@@ -102,4 +83,10 @@ export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () 
       )}
     </Sheet>
   )
+}
+
+/** A name such as "=1+1" would run as a formula in a spreadsheet, so it gets a leading apostrophe. */
+function csvCell(value: string | number) {
+  const text = typeof value === 'string' && /^[=+@-]/.test(value.trimStart()) ? `'${value}` : String(value)
+  return `"${text.replaceAll('"', '""')}"`
 }

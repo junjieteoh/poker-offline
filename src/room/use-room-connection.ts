@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-  ClientCommandMessage,
-  GameCommand,
-  RoomSession,
-  RoomState,
-  ServerMessage,
-} from '../../shared/types'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { ClientCommandMessage, GameCommand } from '../../shared/protocol'
+import type { RoomSession, RoomState, ServerMessage } from '../../shared/types'
 
+/** Sends one action. Returns false when nothing was sent. */
+export type Send = (command: GameCommand) => boolean
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'offline'
 
 export function useRoomConnection(session: RoomSession, onInvalidSession: () => void) {
@@ -18,8 +15,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
   const stateRef = useRef<RoomState | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
   const pendingRef = useRef<ClientCommandMessage | null>(null)
-  const invalidRef = useRef(onInvalidSession)
-  invalidRef.current = onInvalidSession
+  const invalidate = useEffectEvent(onInvalidSession)
   const key = `poker-offline:outbox:${session.roomCode}:${session.playerId}`
 
   const clearPending = useCallback(() => {
@@ -33,10 +29,10 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
   }, [key])
 
   useEffect(() => {
-    let disposed = false,
-      connecting = false,
-      retries = 0,
-      lastMessage = Date.now()
+    let disposed = false
+    let connecting = false
+    let retries = 0
+    let lastMessage = Date.now()
     let reconnect: ReturnType<typeof setTimeout> | undefined
     let opening: ReturnType<typeof setTimeout> | undefined
     const restored = (() => {
@@ -79,7 +75,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
         if (disposed) return
         if (response.status === 401 || response.status === 404 || response.status === 410) {
           clearPending()
-          invalidRef.current()
+          invalidate()
           return
         }
         if (!response.ok) throw new Error('The table is temporarily unavailable. Reconnecting…')
@@ -192,10 +188,10 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
     return () => clearTimeout(timer)
   }, [notice])
 
-  const send = useCallback(
-    (command: GameCommand) => {
-      const socket = socketRef.current,
-        current = stateRef.current
+  const send = useCallback<Send>(
+    (command) => {
+      const socket = socketRef.current
+      const current = stateRef.current
       if (!socket || socket.readyState !== WebSocket.OPEN || !current) {
         setError('Reconnect before taking an action. Nothing was sent.')
         return false

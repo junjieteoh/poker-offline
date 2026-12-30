@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest'
-import { addGuest, applyCommand, createRoomState, legalActions, roomChipBalance } from './game'
-import type { GameCommand, RoomState } from '../shared/types'
+import { applyCommand, createRoomState, type TableCommand } from './game'
+import { legalActions } from './hand'
+import { addGuest } from './seats'
+import { roomChipBalance } from './table'
+import type { RoomState } from '../shared/types'
 
 // Plays random hands, then works out every payout again from the chips each player put in.
-// This calculation shares no code with buildPots, so a mistake in one shows up against the other.
+// buildPots sorts the bets and slices them into pots. This counts one chip at a time instead, so a
+// mistake in either one shows up as a different payout.
 
 const HANDS = 1000
 
@@ -22,7 +26,6 @@ function dealTable(random: () => number) {
   const settings = {
     smallBlind: Math.max(1, Math.floor(bigBlind / 2)),
     bigBlind,
-    ante: [0, 0, 1, bigBlind][below(4)],
     defaultBuyIn: 1000,
     minBuyIn: 1,
     maxBuyIn: 100000,
@@ -40,7 +43,7 @@ function dealTable(random: () => number) {
   return state
 }
 
-function randomBet(state: RoomState, actorId: string, random: () => number): GameCommand {
+function randomBet(state: RoomState, actorId: string, random: () => number): TableCommand {
   const legal = legalActions(state, actorId)!
   const roll = random()
   if (roll < 0.15) return { type: 'fold' }
@@ -49,31 +52,34 @@ function randomBet(state: RoomState, actorId: string, random: () => number): Gam
   return legal.canCheck ? { type: 'check' } : { type: 'call' }
 }
 
-/** Splits the chips level by level. Only a player still in the hand starts a new pot. */
+/** The first chip everyone paid in, then the second, and so on. The players who can win it name its pot. */
 function expectedWinnings(state: RoomState, paidIn: Map<string, number>, strength: Map<string, number>) {
   const hand = state.hand!
   const live = hand.participantIds.filter((id) => !hand.foldedPlayerIds.includes(id))
-  const winnings = new Map(hand.participantIds.map((id) => [id, 0]))
+  const pots = new Map<string, number>()
+  let canWin = live
+  for (let chip = 1; chip <= Math.max(...paidIn.values()); chip++) {
+    const stillIn = live.filter((id) => paidIn.get(id)! >= chip)
+    if (stillIn.length) canWin = stillIn
+    const payers = [...paidIn.values()].filter((paid) => paid >= chip).length
+    pots.set(canWin.join(), (pots.get(canWin.join()) ?? 0) + payers)
+  }
+
   const seatsAfterDealer = (id: string) => {
     const seat = state.players.find((player) => player.id === id)!.seat!
     return (seat - state.dealerSeat! + 9) % 10
   }
-  const levels = [...new Set(live.map((id) => paidIn.get(id)!))].sort((a, b) => a - b)
-  let floor = 0
-  for (const level of levels) {
-    const ceiling = level === levels.at(-1) ? Infinity : level
-    let pot = 0
-    for (const paid of paidIn.values()) pot += Math.max(0, Math.min(paid, ceiling) - floor)
-    const eligible = live.filter((id) => paidIn.get(id)! >= level)
+  const winnings = new Map(hand.participantIds.map((id) => [id, 0]))
+  for (const [ids, chips] of pots) {
+    const eligible = ids.split(',')
     const best = Math.max(...eligible.map((id) => strength.get(id)!))
     const winners = eligible
       .filter((id) => strength.get(id) === best)
-      .sort((a, b) => seatsAfterDealer(a) - seatsAfterDealer(b))
+      .toSorted((a, b) => seatsAfterDealer(a) - seatsAfterDealer(b))
     winners.forEach((id, index) => {
-      const oddChip = index < pot % winners.length ? 1 : 0
-      winnings.set(id, winnings.get(id)! + Math.floor(pot / winners.length) + oddChip)
+      const oddChip = index < chips % winners.length ? 1 : 0
+      winnings.set(id, winnings.get(id)! + Math.floor(chips / winners.length) + oddChip)
     })
-    floor = level
   }
   return winnings
 }
@@ -89,7 +95,7 @@ function playHand(seed: number) {
   state = applyCommand(state, 'p0', { type: 'new-hand' })
   while (state.phase !== 'hand-complete') {
     let actorId = 'p0'
-    let command: GameCommand
+    let command: TableCommand
     if (state.phase === 'preparing') command = { type: 'cards-dealt' }
     else if (state.phase.startsWith('await-')) command = { type: 'street-dealt' }
     else if (state.phase === 'runout') command = { type: 'runout-complete' }
@@ -102,7 +108,7 @@ function playHand(seed: number) {
         participantIds.map((id) => [id, stacks.get(id)! + winnings.get(id)!]),
       )
 
-      const eligibleGroups = pots.map((pot) => [...pot.eligiblePlayerIds].sort().join())
+      const eligibleGroups = pots.map((pot) => [...pot.eligiblePlayerIds].toSorted().join())
       expect(new Set(eligibleGroups).size, `seed ${seed}: two pots for the same players`).toBe(pots.length)
 
       command = {
