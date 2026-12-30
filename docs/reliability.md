@@ -26,23 +26,30 @@ This page lists what the app protects against, the limits it applies, and what n
 
 Cloudflare counts the limits for each IP address separately in each location, so they are approximate. They are not a spending cap.
 
-Cloudflare's own quota applies to all rooms together. Each accepted action writes three rows, and the [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) allows 100,000 rows a day. If the rooms use up that quota, they stop working until it resets at 00:00 UTC.
+Cloudflare's own quota applies to all rooms together. Each action, join, connection and disconnection writes one row, and the [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) allows 100,000 rows a day. If the rooms use up that quota, they stop working until it resets at 00:00 UTC.
 
 ## What happens when something fails
 
-| Failure                                 | Result                                                                 |
-| --------------------------------------- | ---------------------------------------------------------------------- |
-| A player taps twice, or a reply is lost | The server applies the command once                                    |
-| Two players act at the same time        | One action succeeds, and the other player sees the updated table       |
-| Saving fails                            | The server confirms nothing and keeps the previous table               |
-| The server restarts                     | The room loads its last saved table                                    |
-| A phone disconnects                     | The seat and the stack stay, and the phone reconnects by itself        |
-| The host disconnects                    | After one minute, a connected player with a seat can take over hosting |
-| The chip total would change             | The server rejects the action                                          |
+| Failure                                 | Result                                                             |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| A player taps twice, or a reply is lost | The server applies the command once                                |
+| Two players act at the same time        | One action succeeds, and the other player sees the updated table   |
+| Saving fails                            | The server confirms nothing and keeps the previous table           |
+| The server restarts                     | The room loads its last saved table                                |
+| A phone disconnects                     | The seat and the stack stay, and the phone reconnects by itself    |
+| The host disconnects                    | One minute after the server notices, a seated player can take over |
+| The chip total would change             | The server rejects the action                                      |
 
-`worker/hardening.test.ts` covers these cases with a simulated Durable Object. The scripts in `scripts/` repeat the main ones over real WebSockets.
+The tests in `worker/` cover saving, repeats, restarts and lost connections in Cloudflare's own runtime. The tests in `engine/` cover taking over as host and the chip total. The browser tests in `tests/` cover reconnecting by itself.
 
-The room stores its latest 1,000 events, and phones receive the latest 100. The history is not a backup.
+A room keeps the last 100 lines of its history. It is not a permanent record.
+
+## Your data
+
+- A room stores nicknames, chips, history and the players' secret tokens. It asks for no name, email address or payment details.
+- Everyone in a room sees its nicknames, chips and history.
+- The server uses the IP address of each request to apply the limits above. It does not store it, and its logs hold only errors.
+- Cloudflare keeps a recovery history of each room's database for 30 days, so a deleted room can remain there for a while.
 
 ## Web protections
 
@@ -56,6 +63,6 @@ The room stores its latest 1,000 events, and phones receive the latest 100. The 
 - Behavior on real iPhones and Android phones in the background, including alerts
 - Large numbers of rooms at once, or a deliberate attack on the service
 - An outage of a Cloudflare region
-- Restoring a room from a backup, because there are no backups
+- Restoring a room. Cloudflare can return its database to an earlier moment, but the app has no tool for that
 
 Nobody outside the project has reviewed its security.

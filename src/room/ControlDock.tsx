@@ -111,19 +111,22 @@ function dealerTask({
       }
     case 'await-flop':
       return {
-        label: 'flop dealt',
+        label: 'Flop dealt',
         hint: 'Deal 3 flop cards, then continue',
         command: { type: 'street-dealt' },
       }
     case 'await-turn':
-    case 'await-river': {
-      const street = phase.replace('await-', '')
       return {
-        label: `${street} dealt`,
-        hint: `Deal 1 ${street} card, then continue`,
+        label: 'Turn dealt',
+        hint: 'Deal 1 turn card, then continue',
         command: { type: 'street-dealt' },
       }
-    }
+    case 'await-river':
+      return {
+        label: 'River dealt',
+        hint: 'Deal 1 river card, then continue',
+        command: { type: 'street-dealt' },
+      }
     case 'runout':
       return {
         label: 'Choose winners',

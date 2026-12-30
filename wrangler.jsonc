@@ -23,8 +23,12 @@
       "new_sqlite_classes": ["PokerRoom"],
     },
   ],
+  // Keep error logs only. Request logs would hold IP addresses and the tokens that open a seat.
   "observability": {
     "enabled": true,
+    "logs": {
+      "invocation_logs": false,
+    },
   },
   "ratelimits": [
     {

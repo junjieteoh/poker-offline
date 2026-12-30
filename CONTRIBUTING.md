@@ -15,7 +15,8 @@ Include these details, which are enough to replay the hand:
 
 1. Run `npm ci`.
 2. Make the change. For a rules bug, first add a test to `engine/game.test.ts` that fails.
-3. Run `npm run format`, `npm run typecheck` and `npm test`.
-4. If you changed the app or the server, also run the checks under [Test it](README.md#test-it).
+3. Run `npm run format`, `npm run lint`, `npm run typecheck` and `npm test`.
+4. If you changed the app or the server, also run `npm run test:e2e`. It needs `npx playwright install chromium` once.
+5. Open a pull request. The same checks run there.
 
-Rules belong in `engine/`, which must not import from `src/` or `worker/`.
+Rules belong in `engine/`, which must not import from `src/` or `worker/`. [docs/architecture.md](docs/architecture.md) has a map of the code, and says what to do when you change what a room stores.
