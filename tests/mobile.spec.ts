@@ -44,7 +44,16 @@ test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next h
     // Existing players remain connected while the host changes access.
     await host.getByRole('button', { name: /Reopen joining/ }).click()
     await host.getByRole('button', { name: 'New hand', exact: true }).click()
-    await expect(host.getByRole('button', { name: 'Cards dealt' })).toBeVisible()
+    await host.getByRole('button', { name: 'Cards dealt' }).click()
+    await expect(host.getByText('Preflop', { exact: true })).toBeVisible()
+    const [first, second] = (await host.locator('.action--call').count()) ? [host, guest] : [guest, host]
+    await first.locator('.action--call').click()
+    await expect(second.getByText('Called 10', { exact: true })).toBeVisible()
+    await second.getByRole('button', { name: 'Check', exact: true }).click()
+    await host.getByRole('button', { name: 'Flop dealt' }).click()
+    await expect(first.getByText('Flop', { exact: true })).toHaveCount(2)
+    // The call belongs to the round before.
+    await expect(second.getByText('Called 10', { exact: true })).toHaveCount(0)
     for (const page of [host, guest]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }

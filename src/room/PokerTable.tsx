@@ -46,7 +46,6 @@ const LAST_ACTION: Partial<Record<HandAction['type'], string>> = {
   bet: 'Bet',
   raise: 'Raised',
   'all-in': 'All-in',
-  fold: 'Folded',
 }
 
 export function PokerTable({
@@ -105,7 +104,6 @@ export function PokerTable({
               <strong className="pot-value pot-value--logo">
                 {me.seat === null ? 'Take a seat.' : 'Ready when you are.'}
               </strong>
-              <small>Physical cards · Virtual chips</small>
             </>
           )}
           {actor && (
@@ -162,11 +160,10 @@ function Seat({ player, state, isMe }: { player: Player; state: RoomState; isMe:
   const handIsOver = ['hand-complete', 'reviewing', 'closed'].includes(state.phase)
   const bet = (!handIsOver && hand?.streetContributions[player.id]) || 0
   const folded = !handIsOver && hand?.foldedPlayerIds.includes(player.id)
-  const isSmallBlind = player.id === hand?.smallBlindPlayerId
-  const status = participation(player) ?? (handIsOver ? undefined : lastAction(player, hand))
+  const note = participation(player)
+  const action = handIsOver ? undefined : lastAction(player, hand, bet)
   const className = [
     'seat',
-    bet > 0 && 'seat--has-contribution',
     isMe && 'seat--me',
     player.id === hand?.actorPlayerId && 'seat--active',
     folded && 'seat--folded',
@@ -185,7 +182,7 @@ function Seat({ player, state, isMe }: { player: Player; state: RoomState; isMe:
         <div className="seat__top">
           <strong>{isMe ? 'You' : player.name}</strong>
           {player.id === hand?.bigBlindPlayerId && <span className="position-badge">BB</span>}
-          {isSmallBlind && bet === 0 && <span className="position-badge">SB</span>}
+          {player.id === hand?.smallBlindPlayerId && <span className="position-badge">SB</span>}
         </div>
         <span className="seat__stack">{formatChips(player.stack)}</span>
         {state.phase === 'waiting' && (
@@ -194,13 +191,8 @@ function Seat({ player, state, isMe }: { player: Player; state: RoomState; isMe:
             {player.isHost ? ' · Host' : ''}
           </small>
         )}
-        {status && <small className="seat__status">{status}</small>}
-        {bet > 0 && (
-          <span className="seat__contribution">
-            {isSmallBlind && <span className="position-badge">SB</span>}
-            <strong>{formatChips(bet)}</strong>
-          </span>
-        )}
+        {note && <small className="seat__status">{note}</small>}
+        {action && (!note || bet > 0) && <small className="seat__status">{action}</small>}
       </div>
       {player.id === hand?.dealerPlayerId && <span className="dealer-chip">D</span>}
     </motion.div>
@@ -213,11 +205,15 @@ function participation(player: Player) {
   if (player.sittingOut) return 'Sitting out'
 }
 
-function lastAction({ id }: Player, hand: HandState | null) {
-  const last = hand?.actions.findLast((action) => action.playerId === id && action.type in LAST_ACTION)
+/** What the player did in this betting round, with the chips they put in during it. */
+function lastAction({ id }: Player, hand: HandState | null, bet: number) {
+  if (hand?.foldedPlayerIds.includes(id)) return 'Folded'
+  const last = hand?.actions.findLast(
+    ({ playerId, street, type }) => playerId === id && street === hand.street && type in LAST_ACTION,
+  )
   const label = hand?.allInPlayerIds.includes(id) ? 'All-in' : last && LAST_ACTION[last.type]
-  if (!last || last.type === 'check' || last.type === 'fold') return label
-  return `${label} ${formatChips(last.toAmount ?? last.amount)}`
+  if (bet === 0 || last?.type === 'check') return label
+  return `${label ?? 'In'} ${formatChips(bet)}`
 }
 
 function phaseName(phase: RoomPhase) {

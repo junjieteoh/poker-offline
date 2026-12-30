@@ -78,7 +78,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
           invalidate()
           return
         }
-        if (!response.ok) throw new Error('The table is temporarily unavailable. Reconnecting…')
+        if (!response.ok) return schedule()
         const snapshot = (await response.json()) as { state: RoomState }
         if (disposed) return
         if (!stateRef.current || snapshot.state.sequence >= stateRef.current.sequence) update(snapshot.state)
@@ -129,11 +129,8 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
           schedule()
         }
         socket.onerror = () => socket.close()
-      } catch (caught) {
-        if (!disposed) {
-          setError(caught instanceof Error ? caught.message : 'Reconnecting…')
-          schedule()
-        }
+      } catch {
+        schedule()
       } finally {
         connecting = false
       }

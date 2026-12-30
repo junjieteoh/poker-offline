@@ -258,7 +258,7 @@ export function ManagePanel({ state, me, pending, send }: Props) {
           <strong>{question(confirm, state)}</strong>
           <p>This change is visible to everyone and recorded in History.</p>
           <button
-            className="sheet-primary"
+            className="primary-button sheet-primary"
             disabled={pending}
             onClick={() => {
               if (send(confirm)) setConfirm(null)

@@ -142,10 +142,18 @@ export function LiveRoom({
           <span>
             <strong>{rebuy.name}</strong> requests {formatChips(rebuy.pendingRebuy)} chips
           </span>
-          <button disabled={pending} onClick={() => send({ type: 'approve-rebuy', playerId: rebuy.id })}>
+          <button
+            className="primary-button"
+            disabled={pending}
+            onClick={() => send({ type: 'approve-rebuy', playerId: rebuy.id })}
+          >
             Approve
           </button>
-          <button disabled={pending} onClick={() => send({ type: 'reject-rebuy', playerId: rebuy.id })}>
+          <button
+            className="secondary-button"
+            disabled={pending}
+            onClick={() => send({ type: 'reject-rebuy', playerId: rebuy.id })}
+          >
             Decline
           </button>
         </div>

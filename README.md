@@ -8,6 +8,8 @@ Play poker with a real deck and no chips. Your phones keep the stacks and run th
 
 ![Two phones at the same table: Ace deals, Maya goes all-in, Ace calls, and Ace picks Maya as the winner](docs/images/hand.gif)
 
+Most poker apps deal the cards too, so everyone ends up looking at a phone. Here the deck stays real, and the app does only the part nobody enjoys: counting chips and working out side pots.
+
 ## How a hand works
 
 1. One person creates a table and shares the link, the QR code or the room code. Everyone takes the seat where they really sit.
@@ -57,6 +59,6 @@ The app is React. The server is a Cloudflare Worker with one [Durable Object](ht
 
 ## Contributing
 
-Bug reports are welcome, above all for a wrong pot. [CONTRIBUTING.md](CONTRIBUTING.md) says what to include and how to send a fix.
+The [roadmap](ROADMAP.md) says what comes next and what is not planned. Bug reports are welcome, above all for a wrong pot. [CONTRIBUTING.md](CONTRIBUTING.md) says what to include and how to send a fix.
 
 [MIT license](LICENSE)

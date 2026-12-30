@@ -112,7 +112,7 @@ export function HomePage() {
             <br />
             Real cards.
             <br />
-            <em>Great poker.</em>
+            Great poker.
           </h1>
           <p>
             Keep the cards on the table.

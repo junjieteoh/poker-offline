@@ -53,11 +53,11 @@ export function ShareSheet({ state, onClose }: { state: RoomState; onClose: () =
       </div>
       {shareError && <InlineError>{shareError}</InlineError>}
       <div className="share-actions">
-        <button onClick={copy}>
+        <button className="secondary-button" onClick={copy}>
           {copied ? <Check size={18} /> : <Copy size={18} />}
           {copied ? 'Copied' : 'Copy link'}
         </button>
-        <button className="accent" onClick={share}>
+        <button className="primary-button" onClick={share}>
           <Share2 size={18} /> Share
         </button>
       </div>

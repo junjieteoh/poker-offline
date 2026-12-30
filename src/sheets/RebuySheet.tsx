@@ -63,7 +63,7 @@ export function RebuySheet({
             />
           </Field>
           <button
-            className="sheet-primary"
+            className="primary-button sheet-primary"
             disabled={pending || amount < state.settings.minBuyIn || amount > state.settings.maxBuyIn}
             onClick={submit}
           >

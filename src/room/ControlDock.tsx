@@ -33,7 +33,9 @@ export function ControlDock({
         icon={<Flag size={18} />}
         text={phase === 'closed' ? 'Session closed' : 'Review your final result'}
       >
-        <button onClick={() => openSheet('results')}>Results</button>
+        <button className="primary-button" onClick={() => openSheet('results')}>
+          Results
+        </button>
       </Waiting>
     )
   if (awaitingAck)
@@ -58,7 +60,11 @@ export function ControlDock({
   if (phase === 'paused')
     return (
       <Waiting icon={<Pause size={20} />} text="Table paused by the host">
-        {me.isHost && <button onClick={() => send({ type: 'resume' })}>Resume</button>}
+        {me.isHost && (
+          <button className="primary-button" onClick={() => send({ type: 'resume' })}>
+            Resume
+          </button>
+        )}
       </Waiting>
     )
 
@@ -82,7 +88,7 @@ export function ControlDock({
           </span>
           <p>{hand?.resultSummary ?? 'Deal your first hand when everyone is seated.'}</p>
         </div>
-        <button onClick={() => send({ type: 'new-hand' })}>
+        <button className="primary-button" onClick={() => send({ type: 'new-hand' })}>
           <Play size={19} fill="currentColor" /> {phase === 'waiting' ? 'Start first hand' : 'New hand'}
         </button>
       </div>
@@ -90,9 +96,15 @@ export function ControlDock({
   return (
     <Waiting text={next.reason}>
       {next.canReturn ? (
-        <button onClick={() => send({ type: 'return-next' })}>Return to play</button>
+        <button className="primary-button" onClick={() => send({ type: 'return-next' })}>
+          Return to play
+        </button>
       ) : (
-        next.needsChips && <button onClick={() => openSheet('rebuy')}>Add chips</button>
+        next.needsChips && (
+          <button className="primary-button" onClick={() => openSheet('rebuy')}>
+            Add chips
+          </button>
+        )
       )}
     </Waiting>
   )
@@ -168,7 +180,7 @@ function DealerTask({ label, hint, onConfirm }: { label: string; hint: string; o
         <span className="task-kicker">Dealer action</span>
         <strong>{hint}</strong>
       </div>
-      <button onClick={onConfirm}>
+      <button className="primary-button" onClick={onConfirm}>
         <Check size={19} /> {label}
       </button>
     </div>
@@ -203,16 +215,20 @@ function BettingControls({
         </div>
       </div>
       <div className="action-buttons">
-        <button className="action action--fold" onClick={() => send({ type: 'fold' })}>
+        <button className="secondary-button action action--fold" onClick={() => send({ type: 'fold' })}>
           Fold
         </button>
         <button
-          className="action action--call"
+          className="primary-button action action--call"
           onClick={() => send({ type: actions.canCheck ? 'check' : 'call' })}
         >
           {actions.canCheck ? 'Check' : `Call ${formatChips(actions.toCall)}`}
         </button>
-        <button className="action action--raise" disabled={!actions.canRaise} onClick={openRaise}>
+        <button
+          className="primary-button action action--raise"
+          disabled={!actions.canRaise}
+          onClick={openRaise}
+        >
           {actions.canRaise ? raise : 'No raise'}
         </button>
       </div>
@@ -226,7 +242,7 @@ function WaitingForOthers({ state }: { state: RoomState }) {
   if (state.phase === 'showdown') message = 'Dealer is choosing the winner'
   if (state.phase === 'preparing') message = 'Waiting for the dealer to finish dealing'
   if (actor) message = `Waiting for ${actor.name}`
-  if (actor && !actor.connected) message = `${actor.name} disconnected — waiting to reconnect`
+  if (actor && !actor.connected) message = `${actor.name} lost connection. Waiting for them to come back.`
   return (
     <div className="waiting-control waiting-control--detail">
       <span className="pulse-dot" />

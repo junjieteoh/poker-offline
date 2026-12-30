@@ -74,7 +74,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
       </p>
       {review && me.buyIn > 0 && (
         <button
-          className="sheet-primary"
+          className="primary-button sheet-primary"
           disabled={pending || confirmed.includes(me.id)}
           onClick={() => send({ type: 'confirm-result' })}
         >
@@ -86,7 +86,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
         <div className="session-host-controls">
           {!review ? (
             <button
-              className="sheet-primary"
+              className="primary-button sheet-primary"
               disabled={pending || !between}
               onClick={() => send({ type: 'begin-review' })}
             >
@@ -112,7 +112,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
                 </details>
               )}
               <button
-                className="sheet-primary"
+                className="primary-button sheet-primary"
                 disabled={pending || (missing.length > 0 && reason.trim().length < 8)}
                 onClick={() => send({ type: 'end-session', ...(missing.length ? { reason } : {}) })}
               >
@@ -131,7 +131,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
       )}
       {closed && (
         <>
-          <button className="sheet-primary" onClick={copy}>
+          <button className="primary-button sheet-primary" onClick={copy}>
             <Copy size={18} /> {copied ? 'Summary copied' : 'Copy session summary'}
           </button>
           {copyError && <p role="alert">{copyError}</p>}

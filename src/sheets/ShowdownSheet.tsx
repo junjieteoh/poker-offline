@@ -71,7 +71,7 @@ export function ShowdownSheet({
           </section>
         ))}
       </div>
-      <button className="sheet-primary" disabled={!ready || pending} onClick={submit}>
+      <button className="primary-button sheet-primary" disabled={!ready || pending} onClick={submit}>
         {simple
           ? `Award ${formatChips(pots[0].amount)} to ${simple.name}`
           : ready
