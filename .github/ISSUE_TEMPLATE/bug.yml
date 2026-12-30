@@ -1,0 +1,17 @@
+name: Something else is broken
+description: A problem with the screen, the connection or joining a table
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: List the steps that lead to the problem, and say what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and browser
+      placeholder: iPhone 16, Safari
+    validations:
+      required: true

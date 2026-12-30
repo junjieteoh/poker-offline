@@ -26,6 +26,8 @@ This page lists what the app protects against, the limits it applies, and what n
 
 Cloudflare counts the limits for each IP address separately in each location, so they are approximate. They are not a spending cap.
 
+Cloudflare's own quota applies to all rooms together. Each accepted action writes three rows, and the [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/) allows 100,000 rows a day. If the rooms use up that quota, they stop working until it resets at 00:00 UTC.
+
 ## What happens when something fails
 
 | Failure                                 | Result                                                                 |
