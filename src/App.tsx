@@ -12,7 +12,7 @@ function App() {
     return () => window.removeEventListener('popstate', onLocation)
   }, [])
 
-  return roomCode ? <RoomPage code={roomCode} onExit={() => navigate('/')} /> : <HomePage />
+  return roomCode ? <RoomPage key={roomCode} code={roomCode} onExit={() => navigate('/')} /> : <HomePage />
 }
 
 export default App

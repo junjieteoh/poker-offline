@@ -414,11 +414,15 @@ function applyQueuedChanges(state: RoomState) {
     if (player.returnNext) player.sittingOut = false
     player.sitOutNext = false
     player.returnNext = false
-    if (player.queuedRebuy > 0) {
-      player.stack += player.queuedRebuy
-      player.buyIn += player.queuedRebuy
-      player.queuedRebuy = 0
-    }
+  }
+  addQueuedRebuys(state)
+}
+
+function addQueuedRebuys(state: RoomState) {
+  for (const player of state.players) {
+    player.stack += player.queuedRebuy
+    player.buyIn += player.queuedRebuy
+    player.queuedRebuy = 0
   }
 }
 
@@ -635,6 +639,7 @@ function advanceAfterAction(state: RoomState, actorId: string) {
     hand.resultSummary = `${getPlayer(state, winner).name} won ${formatChips(won)}; everyone else folded.`
     hand.actorPlayerId = null
     state.phase = 'hand-complete'
+    addQueuedRebuys(state)
     return record(state, actorId, 'hand-awarded', `${description} ${hand.resultSummary}`)
   }
 
@@ -749,6 +754,7 @@ function awardPots(
   hand.actorPlayerId = null
   hand.resultSummary = summaries.join(' · ')
   next.phase = 'hand-complete'
+  addQueuedRebuys(next)
   return record(next, actorId, 'showdown-awarded', hand.resultSummary)
 }
 

@@ -202,6 +202,18 @@ describe('room transport and persistence failures', () => {
     await h.send(a, { type: 'set-room-lock', locked: false })
     expect((await h.request('join', { name: 'Late friend' })).status).toBe(201)
   })
+  it('withdraws undo when someone joins, because the table has moved on', async () => {
+    const { h, a, b } = await seated()
+    await h.send(a, { type: 'new-hand' })
+    await h.send(a, { type: 'set-room-lock', locked: false })
+    await h.send(a, { type: 'cards-dealt' })
+    const actor = h.state().hand!.actorPlayerId === h.state().hostPlayerId ? a : b
+    await h.send(actor, { type: 'call' })
+    expect(h.state().undo).not.toBeNull()
+    await h.request('join', { name: 'Late friend' })
+    expect(h.state()).toMatchObject({ undo: null, correction: null })
+    expect((await h.send(actor, { type: 'undo-last-action' })).type).toBe('error')
+  })
   it('does not expose private tokens in snapshots and rejects query-token authentication', async () => {
     const { h, host } = await seated()
     const response = await h.request('snapshot', undefined, host.token)
@@ -333,6 +345,33 @@ describe('edge abuse protection', () => {
       env(),
     )
     expect(response.status).toBe(413)
+  })
+  it('waits for a slow join request without holding up the room', async () => {
+    const toRoom = vi.fn(async () => new Response('{}', { status: 201 }))
+    let finish = () => {}
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"name":'))
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode('"Maya"}'))
+          controller.close()
+        }
+      },
+    })
+    const joining = router.fetch(
+      new Request('https://poker.example/api/rooms/ABC234/join', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+        duplex: 'half',
+      } as RequestInit),
+      { ...env(), POKER_ROOMS: { getByName: () => ({ fetch: toRoom }) } } as unknown as Env,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(toRoom).not.toHaveBeenCalled()
+    finish()
+    expect((await joining).status).toBe(201)
+    expect(toRoom).toHaveBeenCalledOnce()
   })
   it('rejects lookalike JSON media types', async () => {
     const response = await router.fetch(

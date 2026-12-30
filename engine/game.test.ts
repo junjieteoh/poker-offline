@@ -104,13 +104,16 @@ describe('poker game engine', () => {
     expect(state.hand?.currentBet).toBe(10)
   })
 
-  it('queues an approved mid-hand rebuy until the next hand', () => {
+  it('adds an approved mid-hand rebuy when the hand ends, so the player can leave', () => {
     let state = begin(room(2))
-    const before = state.players.find((player) => player.id === 'p1')!.stack
     state = applyCommand(state, 'p1', { type: 'request-rebuy', amount: 1000 })
     state = applyCommand(state, 'host', { type: 'approve-rebuy', playerId: 'p1' })
-    expect(state.players.find((player) => player.id === 'p1')?.stack).toBe(before)
-    expect(state.players.find((player) => player.id === 'p1')?.queuedRebuy).toBe(1000)
+    expect(state.players[1]).toMatchObject({ stack: 990, queuedRebuy: 1000 })
+    state = applyCommand(state, 'host', { type: 'fold' })
+    expect(state.players[1]).toMatchObject({ stack: 2005, buyIn: 2000, queuedRebuy: 0 })
+    state = applyCommand(state, 'p1', { type: 'leave-seat' })
+    expect(state.players[1]).toMatchObject({ stack: 0, cashOut: 2005 })
+    expect(roomChipBalance(state).balanced).toBe(true)
   })
 
   it('does not reopen betting after a short all-in raise', () => {
