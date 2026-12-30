@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Check, ChevronRight, Copy, RefreshCw } from 'lucide-react'
-import { formatChips, roomChipBalance } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { roomChipBalance } from '../../engine/table'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
 
 type Props = { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean }
 

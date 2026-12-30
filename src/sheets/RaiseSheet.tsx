@@ -1,7 +1,9 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { formatChips, legalActions } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { legalActions } from '../../engine/hand'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
 import { getBetPresets } from './bet-sizing'
 

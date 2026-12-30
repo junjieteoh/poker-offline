@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addGuest, applyCommand, createRoomState, roomChipBalance, nextHandStatus } from './game'
+import { applyCommand, createRoomState, tableSettings } from './game'
+import { addGuest, nextHandStatus } from './seats'
+import { roomChipBalance } from './table'
 import type { RoomState } from '../shared/types'
 
 function room() {
@@ -7,15 +9,7 @@ function room() {
     code: 'ABC234',
     hostId: 'host',
     hostName: 'Host',
-    settings: {
-      smallBlind: 5,
-      bigBlind: 10,
-      ante: 0,
-      defaultBuyIn: 1000,
-      minBuyIn: 100,
-      maxBuyIn: 5000,
-      maxSeats: 10,
-    },
+    settings: tableSettings({ smallBlind: 5, bigBlind: 10, defaultBuyIn: 1000 }),
   })
   state = addGuest(state, 'guest', 'Guest')
   state = applyCommand(state, 'guest', { type: 'take-seat', seat: 1 })

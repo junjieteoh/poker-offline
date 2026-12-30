@@ -22,7 +22,7 @@
     "smoke": "node scripts/multiplayer-smoke.mjs",
     "smoke:session": "node scripts/session-smoke.mjs",
     "deploy": "npm run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --include-runtime=false",
     "smoke:hardening": "node scripts/hardening-smoke.mjs",
     "test:browser": "playwright test"
   },
@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20260906.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.4.1",
@@ -43,7 +44,6 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
-    "@vitest/coverage-v8": "^4.1.12",
     "fast-check": "^4.9.0",
     "prettier": "^3.10.3",
     "typescript": "^7.0.2",

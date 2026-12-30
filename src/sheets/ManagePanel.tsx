@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { formatChips } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
 
 type Props = { state: RoomState; me: Player; pending: boolean; send: (command: GameCommand) => boolean }
 

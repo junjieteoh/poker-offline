@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react'
 import { Plus } from 'lucide-react'
 import { motion } from 'motion/react'
-import { formatChips } from '../../engine/game'
-import type { GameCommand, HandAction, Player, RoomPhase, RoomState } from '../../shared/types'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { HandAction, Player, RoomPhase, RoomState } from '../../shared/types'
 import { AllInPush } from './AllInPush'
 
 const seatPosition = (seat: number, mySeat: number | null, maxSeats: number) => {

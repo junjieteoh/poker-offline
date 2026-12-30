@@ -16,8 +16,11 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { formatChips, legalActions, nextHandStatus } from '../../engine/game'
-import type { GameCommand, RoomSession } from '../../shared/types'
+import { legalActions } from '../../engine/hand'
+import { nextHandStatus } from '../../engine/seats'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { RoomSession } from '../../shared/types'
 import { Brand } from '../components/Brand'
 import { Sheet } from '../components/Sheet'
 import { PokerTable } from './PokerTable'

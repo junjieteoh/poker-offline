@@ -1,7 +1,9 @@
 import { it, expect } from 'vitest'
 import fc from 'fast-check'
-import { addGuest, applyCommand, createRoomState, legalActions, roomChipBalance } from './game'
-import type { GameCommand } from '../shared/types'
+import { applyCommand, createRoomState, tableSettings, type TableCommand } from './game'
+import { legalActions } from './hand'
+import { addGuest } from './seats'
+import { roomChipBalance } from './table'
 
 it('completes 1000 randomized 2–10 player hands without losing chips or getting stuck', () => {
   fc.assert(
@@ -13,15 +15,7 @@ it('completes 1000 randomized 2–10 player hands without losing chips or gettin
           code: 'ABC234',
           hostId: 'p0',
           hostName: 'Host',
-          settings: {
-            smallBlind: 5,
-            bigBlind: 10,
-            ante: 1,
-            defaultBuyIn: 1000,
-            minBuyIn: 10,
-            maxBuyIn: 10000,
-            maxSeats: 10,
-          },
+          settings: tableSettings({ smallBlind: 5, bigBlind: 10, defaultBuyIn: 1000 }),
         })
         for (let i = 1; i < stacks.length; i++) {
           state = addGuest(state, `p${i}`, `Player ${i}`)
@@ -35,7 +29,7 @@ it('completes 1000 randomized 2–10 player hands without losing chips or gettin
         let step = 0
         while (state.phase !== 'hand-complete' && step < 500) {
           const n = choices[step++ % choices.length]
-          let command: GameCommand,
+          let command: TableCommand,
             actor = 'p0'
           if (state.phase === 'preparing') command = { type: 'cards-dealt' }
           else if (state.phase.startsWith('await-')) command = { type: 'street-dealt' }

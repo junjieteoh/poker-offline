@@ -1,24 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import type { HandState, RoomSettings, RoomState } from '../shared/types'
-import { addGuest, applyCommand, buildPots, createRoomState, legalActions, roomChipBalance } from './game'
+import type { HandState, RoomState } from '../shared/types'
+import { applyCommand, createRoomState, tableSettings } from './game'
+import { legalActions } from './hand'
+import { buildPots } from './pots'
+import { addGuest } from './seats'
+import { roomChipBalance } from './table'
 
-const settings: RoomSettings = {
-  smallBlind: 5,
-  bigBlind: 10,
-  ante: 0,
-  defaultBuyIn: 1000,
-  minBuyIn: 100,
-  maxBuyIn: 5000,
-  maxSeats: 10,
-}
+const settings = tableSettings({ smallBlind: 5, bigBlind: 10, defaultBuyIn: 1000 })
 
-function room(playerCount = 2, overrides: Partial<RoomSettings> = {}) {
+function room(playerCount = 2) {
   let state = createRoomState({
     code: 'ABC234',
     hostId: 'host',
     hostName: 'Host',
-    settings: { ...settings, ...overrides },
+    settings,
   })
   for (let index = 1; index < playerCount; index += 1) {
     const id = `p${index}`
@@ -95,15 +91,6 @@ describe('poker game engine', () => {
     expect(roomChipBalance(state).balanced).toBe(true)
   })
 
-  it('posts antes as dead money rather than live preflop bets', () => {
-    const state = begin(room(3, { ante: 2 }))
-    expect(state.hand?.totalContributions.host).toBe(2)
-    expect(state.hand?.streetContributions.host).toBe(0)
-    expect(state.hand?.totalContributions.p1).toBe(7)
-    expect(state.hand?.streetContributions.p1).toBe(5)
-    expect(state.hand?.currentBet).toBe(10)
-  })
-
   it('adds an approved mid-hand rebuy when the hand ends, so the player can leave', () => {
     let state = begin(room(2))
     state = applyCommand(state, 'p1', { type: 'request-rebuy', amount: 1000 })
@@ -132,24 +119,23 @@ describe('poker game engine', () => {
   })
 
   it('awards an odd split chip to the first winner clockwise from the dealer', () => {
-    let state = begin(room(3, { ante: 1 }))
+    let state = begin(room(3))
     state = applyCommand(state, 'host', { type: 'call' })
-    state = applyCommand(state, 'p1', { type: 'call' })
+    state = applyCommand(state, 'p1', { type: 'fold' })
     state = applyCommand(state, 'p2', { type: 'check' })
     for (let street = 0; street < 3; street += 1) {
       state = applyCommand(state, 'host', { type: 'street-dealt' })
-      state = applyCommand(state, 'p1', { type: 'check' })
       state = applyCommand(state, 'p2', { type: 'check' })
       state = applyCommand(state, 'host', { type: 'check' })
     }
     expect(state.phase).toBe('showdown')
-    expect(state.hand?.pots[0].amount).toBe(33)
+    expect(state.hand?.pots[0].amount).toBe(25)
     state = applyCommand(state, 'host', {
       type: 'award-pots',
-      awards: [{ potIndex: 0, winnerIds: ['host', 'p1'] }],
+      awards: [{ potIndex: 0, winnerIds: ['host', 'p2'] }],
     })
-    expect(state.players.find((player) => player.id === 'host')?.stack).toBe(1005)
-    expect(state.players.find((player) => player.id === 'p1')?.stack).toBe(1006)
+    expect(state.players.find((player) => player.id === 'host')?.stack).toBe(1002)
+    expect(state.players.find((player) => player.id === 'p2')?.stack).toBe(1003)
     expect(roomChipBalance(state).balanced).toBe(true)
   })
 })
@@ -189,15 +175,12 @@ describe('pot construction properties', () => {
   })
 
   it('never asks a player to call when a short all-in blind is already covered', () => {
-    let state = room(3, { ante: 10 })
+    let state = room(3)
     const blind = state.players.find((player) => player.id === 'p2')!
     blind.stack = blind.buyIn = 1
     state = applyCommand(begin(state), 'host', { type: 'fold' })
     expect(state.phase).toBe('runout')
-    expect(state.hand?.pots).toEqual([
-      { amount: 3, eligiblePlayerIds: ['p1', 'p2'] },
-      { amount: 18, eligiblePlayerIds: ['p1'] },
-    ])
+    expect(state.hand?.pots).toEqual([{ amount: 2, eligiblePlayerIds: ['p1', 'p2'] }])
     expect(roomChipBalance(state).balanced).toBe(true)
   })
 })

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CircleDollarSign, ShieldCheck } from 'lucide-react'
-import { formatChips, roomChipBalance } from '../../engine/game'
+import { roomChipBalance } from '../../engine/table'
+import { formatChips } from '../../shared/format'
 import type { RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
 

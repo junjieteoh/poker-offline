@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Clock3 } from 'lucide-react'
-import { formatChips } from '../../engine/game'
-import type { GameCommand, Player, RoomState } from '../../shared/types'
+import { formatChips } from '../../shared/format'
+import type { GameCommand } from '../../shared/protocol'
+import type { Player, RoomState } from '../../shared/types'
 import { Sheet } from '../components/Sheet'
 import { Field } from '../components/form'
 
