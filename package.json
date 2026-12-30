@@ -2,6 +2,13 @@
   "name": "poker-offline",
   "version": "0.1.0",
   "private": true,
+  "description": "Play poker with a real deck. Your phones keep the chips.",
+  "homepage": "https://poker-offline.junjieteoh.workers.dev",
+  "repository": "github:junjieteoh/poker-offline",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "scripts": {
     "poker": "python3 scripts/poker-localhost.py",
