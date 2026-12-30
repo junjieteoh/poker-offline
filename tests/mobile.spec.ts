@@ -18,6 +18,8 @@ test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next h
     await guest.getByRole('textbox', { name: 'Your nickname', exact: true }).fill('Guest')
     await guest.getByRole('button', { name: 'Enter room' }).click()
     await guest.getByRole('button', { name: 'Take seat 2', exact: true }).click()
+    await expect(host.getByText('2 / 10 seated')).toBeVisible()
+    expect(await host.getByText('Action confirmed').count()).toBe(0)
     await host.getByRole('button', { name: 'Start first hand' }).click()
     await host.getByRole('button', { name: 'Cards dealt' }).click()
     await guest.getByRole('button', { name: 'Table menu' }).click()
@@ -50,4 +52,22 @@ test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next h
     await a.close()
     await b.close()
   }
+})
+
+test('going back in the browser shows the table named in the address', async ({ page, baseURL }) => {
+  const createTable = async (nickname: string) => {
+    await page.goto(baseURL!)
+    await page.getByRole('textbox', { name: 'Your nickname', exact: true }).fill(nickname)
+    await page.getByRole('button', { name: 'Create private table' }).click()
+    await page.getByRole('heading', { name: 'Your private table' }).waitFor()
+    return page.url().split('/').pop()!
+  }
+  const first = await createTable('Ace')
+  await page.getByRole('button', { name: 'Poker Offline home' }).click()
+  await page.getByRole('textbox', { name: 'Your nickname', exact: true }).fill('Ace')
+  await page.getByRole('button', { name: 'Create private table' }).click()
+  await expect(page.locator('.room-code')).not.toContainText(first)
+  await page.evaluate(() => history.go(-2))
+  await expect(page).toHaveURL(new RegExp(first))
+  await expect(page.locator('.room-code')).toContainText(first)
 })

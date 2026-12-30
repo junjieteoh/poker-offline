@@ -114,7 +114,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
           if (message.type === 'snapshot') {
             if (!stateRef.current || message.state.sequence >= stateRef.current.sequence)
               update(message.state)
-            if (message.ackCommandId === pendingRef.current?.commandId) {
+            if (message.ackCommandId && message.ackCommandId === pendingRef.current?.commandId) {
               clearPending()
               setNotice('Action confirmed')
               setError('')

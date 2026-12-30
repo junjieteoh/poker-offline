@@ -85,7 +85,6 @@ export default {
           const response = await stub.fetch(
             new Request(`https://room.internal/create`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ code, ...input }),
             }),
           )
@@ -101,8 +100,15 @@ export default {
     if (match) {
       const [, code, action = 'snapshot'] = match
       const stub = env.POKER_ROOMS.getByName(code)
-      const target = new URL(`https://room.internal/${action}`)
-      return stub.fetch(new Request(target, request))
+      const target = `https://room.internal/${action}`
+      if (action !== 'join' || request.method !== 'POST') return stub.fetch(new Request(target, request))
+      try {
+        // The room handles one request at a time, so a slow upload must finish here and not in there.
+        const input = joinRoomSchema.parse(await parseJson(request))
+        return await stub.fetch(target, { method: 'POST', body: JSON.stringify(input) })
+      } catch (error) {
+        return errorResponse(error)
+      }
     }
 
     return json({ error: 'Not found.' }, 404)
@@ -307,7 +313,7 @@ export class PokerRoom implements DurableObject {
 
   private async create(request: Request) {
     if (this.record) return json({ error: 'Room already exists.' }, 409)
-    const body = (await parseJson(request)) as {
+    const body = (await request.json()) as {
       code: string
       hostName: string
       smallBlind: number
@@ -382,10 +388,11 @@ export class PokerRoom implements DurableObject {
         },
         404,
       )
-    const input = joinRoomSchema.parse(await parseJson(request))
+    const { name } = (await request.json()) as { name: string }
     const playerId = crypto.randomUUID()
     const token = sessionToken()
-    this.record.state = addGuest(this.record.state, playerId, input.name)
+    this.record.state = { ...addGuest(this.record.state, playerId, name), undo: null, correction: null }
+    this.record.undoSnapshot = undefined
     this.record.sessions[playerId] = token
     await this.persist(this.record.state.events[this.record.state.events.length - 1])
     this.broadcast({ type: 'snapshot', state: this.record.state })
