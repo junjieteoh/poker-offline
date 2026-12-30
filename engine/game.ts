@@ -17,19 +17,23 @@ const now = () => Date.now()
 const uid = () => crypto.randomUUID()
 
 const positiveInteger = (value: number, label: string) => {
-  if (!Number.isSafeInteger(value) || value <= 0) throw new GameError(`${label} must be a positive whole number.`)
+  if (!Number.isSafeInteger(value) || value <= 0)
+    throw new GameError(`${label} must be a positive whole number.`)
 }
 
 export function validateSettings(settings: RoomSettings) {
   positiveInteger(settings.smallBlind, 'Small blind')
   positiveInteger(settings.bigBlind, 'Big blind')
   positiveInteger(settings.defaultBuyIn, 'Buy-in')
-  if (settings.bigBlind < settings.smallBlind) throw new GameError('Big blind must be at least the small blind.')
-  if (settings.ante < 0 || !Number.isSafeInteger(settings.ante)) throw new GameError('Ante must be a whole number.')
+  if (settings.bigBlind < settings.smallBlind)
+    throw new GameError('Big blind must be at least the small blind.')
+  if (settings.ante < 0 || !Number.isSafeInteger(settings.ante))
+    throw new GameError('Ante must be a whole number.')
   if (settings.defaultBuyIn < settings.minBuyIn || settings.defaultBuyIn > settings.maxBuyIn) {
     throw new GameError('Default buy-in must be within the table limits.')
   }
-  if (settings.maxSeats < 2 || settings.maxSeats > 10) throw new GameError('Table size must be between 2 and 10.')
+  if (settings.maxSeats < 2 || settings.maxSeats > 10)
+    throw new GameError('Table size must be between 2 and 10.')
 }
 
 export function createRoomState(args: {
@@ -77,8 +81,10 @@ export function cleanName(input: string) {
 }
 
 export function addGuest(state: RoomState, playerId: string, nameInput: string): RoomState {
-  if (state.phase === 'closed' || state.phase === 'reviewing') throw new GameError('This session is ending. Ask the host to start a new table.')
-  if (state.joinsLocked) throw new GameError('This table is locked. Ask the host to reopen joining in Table menu.')
+  if (state.phase === 'closed' || state.phase === 'reviewing')
+    throw new GameError('This session is ending. Ask the host to start a new table.')
+  if (state.joinsLocked)
+    throw new GameError('This table is locked. Ask the host to reopen joining in Table menu.')
   if (state.players.length >= 30) throw new GameError('This room has reached its player limit.')
   const name = cleanName(nameInput)
   if (state.players.some((player) => player.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
@@ -111,10 +117,29 @@ export function applyCommand(state: RoomState, actorId: string, command: GameCom
     if (actorId !== state.hostPlayerId) throw new GameError('Only the host can change who may join.')
     const next = clone(state)
     next.joinsLocked = command.locked
-    return record(next, actorId, 'room-access', command.locked ? 'Joining locked. Existing players can still reconnect.' : 'Joining reopened by the host.')
+    return record(
+      next,
+      actorId,
+      'room-access',
+      command.locked
+        ? 'Joining locked. Existing players can still reconnect.'
+        : 'Joining reopened by the host.',
+    )
   }
-  if (state.phase === 'paused' && !['resume', 'transfer-host', 'claim-host'].includes(command.type)) throw new GameError('The table is paused.')
-  if (state.phase === 'reviewing' && !['confirm-result', 'cancel-review', 'end-session', 'correct-chips', 'transfer-host', 'claim-host'].includes(command.type)) throw new GameError('Review the final results or ask the host to resume play.')
+  if (state.phase === 'paused' && !['resume', 'transfer-host', 'claim-host'].includes(command.type))
+    throw new GameError('The table is paused.')
+  if (
+    state.phase === 'reviewing' &&
+    ![
+      'confirm-result',
+      'cancel-review',
+      'end-session',
+      'correct-chips',
+      'transfer-host',
+      'claim-host',
+    ].includes(command.type)
+  )
+    throw new GameError('Review the final results or ask the host to resume play.')
 
   switch (command.type) {
     case 'take-seat':
@@ -150,15 +175,24 @@ export function applyCommand(state: RoomState, actorId: string, command: GameCom
       return pause(state, actorId)
     case 'resume':
       return resume(state, actorId)
-    case 'transfer-host': return transferHost(state, actorId, command.playerId)
-    case 'claim-host': return claimHost(state, actorId)
-    case 'host-fold': return hostFold(state, actorId, command.playerId, command.reason)
-    case 'correct-chips': return correctChips(state, actorId, command)
-    case 'reject-rebuy': return rejectRebuy(state, actorId, command.playerId)
-    case 'begin-review': return beginReview(state, actorId)
-    case 'confirm-result': return confirmResult(state, actorId)
-    case 'cancel-review': return cancelReview(state, actorId)
-    case 'end-session': return endSession(state, actorId, command.reason)
+    case 'transfer-host':
+      return transferHost(state, actorId, command.playerId)
+    case 'claim-host':
+      return claimHost(state, actorId)
+    case 'host-fold':
+      return hostFold(state, actorId, command.playerId, command.reason)
+    case 'correct-chips':
+      return correctChips(state, actorId, command)
+    case 'reject-rebuy':
+      return rejectRebuy(state, actorId, command.playerId)
+    case 'begin-review':
+      return beginReview(state, actorId)
+    case 'confirm-result':
+      return confirmResult(state, actorId)
+    case 'cancel-review':
+      return cancelReview(state, actorId)
+    case 'end-session':
+      return endSession(state, actorId, command.reason)
     case 'host-rewind':
     case 'undo-last-action':
       throw new GameError('That action can no longer be undone.')
@@ -204,8 +238,10 @@ function tableIsBetweenHands(state: RoomState) {
 
 function takeSeat(state: RoomState, actorId: string, seat: number) {
   if (!tableIsBetweenHands(state)) throw new GameError('Seat changes are available between hands.')
-  if (!Number.isInteger(seat) || seat < 0 || seat >= state.settings.maxSeats) throw new GameError('Choose an available seat.')
-  if (state.players.some((player) => player.seat === seat && player.id !== actorId)) throw new GameError('That seat was just taken.')
+  if (!Number.isInteger(seat) || seat < 0 || seat >= state.settings.maxSeats)
+    throw new GameError('Choose an available seat.')
+  if (state.players.some((player) => player.seat === seat && player.id !== actorId))
+    throw new GameError('That seat was just taken.')
   const next = clone(state)
   const player = getPlayer(next, actorId)
   player.seat = seat
@@ -215,7 +251,12 @@ function takeSeat(state: RoomState, actorId: string, seat: number) {
     player.stack = next.settings.defaultBuyIn
     player.buyIn += next.settings.defaultBuyIn
   }
-  return record(next, actorId, 'seat-taken', `${player.name} took seat ${seat + 1} with ${formatChips(player.stack)}.`)
+  return record(
+    next,
+    actorId,
+    'seat-taken',
+    `${player.name} took seat ${seat + 1} with ${formatChips(player.stack)}.`,
+  )
 }
 
 function setParticipation(state: RoomState, actorId: string, sittingOut: boolean) {
@@ -233,9 +274,13 @@ function setParticipation(state: RoomState, actorId: string, sittingOut: boolean
     player.returnNext = true
     player.sitOutNext = false
   }
-  return record(next, actorId, sittingOut ? 'sit-out' : 'return', `${player.name} will ${sittingOut ? 'sit out' : 'return'} next hand.`)
+  return record(
+    next,
+    actorId,
+    sittingOut ? 'sit-out' : 'return',
+    `${player.name} will ${sittingOut ? 'sit out' : 'return'} next hand.`,
+  )
 }
-
 
 export function eligibleForNextHand(player: Player) {
   const sittingOut = player.returnNext ? false : player.sitOutNext || player.sittingOut
@@ -249,13 +294,35 @@ export function nextHandStatus(state: RoomState, playerId: string) {
   const returning = player.returnNext || (!player.sittingOut && !player.sitOutNext)
   const canReturn = player.seat !== null && !returning
   const needsChips = player.seat !== null && player.stack + player.queuedRebuy === 0
-  const waitingFor = state.players.filter(p => p.seat !== null && !eligibleForNextHand(p)).map(p => `${p.name} ${p.returnNext || (!p.sittingOut && !p.sitOutNext) ? 'needs chips' : 'is sitting out'}`)
-  const reason = canReturn ? 'You’re sitting out of the next hand.'
-    : needsChips ? 'Add chips to play the next hand.'
-    : ready.length < 2 ? (waitingFor.length ? waitingFor.join(' · ') : 'Waiting for another player to take a seat.')
-    : !isHostOrDealer(state, playerId) ? 'Waiting for the host or dealer to start.'
-    : player.seat === null ? 'Take a seat to start the next hand.' : 'Ready for the next hand.'
-  return { canStart: between && isHostOrDealer(state, playerId) && (playerId === state.hostPlayerId || eligibleForNextHand(player)) && ready.length >= 2, canReturn, needsChips, reason }
+  const waitingFor = state.players
+    .filter((p) => p.seat !== null && !eligibleForNextHand(p))
+    .map(
+      (p) =>
+        `${p.name} ${p.returnNext || (!p.sittingOut && !p.sitOutNext) ? 'needs chips' : 'is sitting out'}`,
+    )
+  const reason = canReturn
+    ? 'You’re sitting out of the next hand.'
+    : needsChips
+      ? 'Add chips to play the next hand.'
+      : ready.length < 2
+        ? waitingFor.length
+          ? waitingFor.join(' · ')
+          : 'Waiting for another player to take a seat.'
+        : !isHostOrDealer(state, playerId)
+          ? 'Waiting for the host or dealer to start.'
+          : player.seat === null
+            ? 'Take a seat to start the next hand.'
+            : 'Ready for the next hand.'
+  return {
+    canStart:
+      between &&
+      isHostOrDealer(state, playerId) &&
+      (playerId === state.hostPlayerId || eligibleForNextHand(player)) &&
+      ready.length >= 2,
+    canReturn,
+    needsChips,
+    reason,
+  }
 }
 
 function nextPlayerClockwise(players: Player[], fromSeat: number) {
@@ -269,15 +336,24 @@ function startNewHand(state: RoomState, actorId: string) {
   const next = clone(state)
   applyQueuedChanges(next)
   const active = next.players.filter(eligibleForNextHand)
-  if (active.length < 2) throw new GameError(`At least two players must be ready. ${next.players.filter(p => p.seat !== null && !eligibleForNextHand(p)).map(p => `${p.name}: ${p.sittingOut ? 'sitting out' : 'needs chips'}`).join(' · ')}`)
+  if (active.length < 2)
+    throw new GameError(
+      `At least two players must be ready. ${next.players
+        .filter((p) => p.seat !== null && !eligibleForNextHand(p))
+        .map((p) => `${p.name}: ${p.sittingOut ? 'sitting out' : 'needs chips'}`)
+        .join(' · ')}`,
+    )
 
   let dealer: Player
   if (next.dealerSeat === null) {
-    dealer = [...active].sort((a, b) => (a.seat as number) - (b.seat as number))[Math.floor(Math.random() * active.length)]
+    dealer = [...active].sort((a, b) => (a.seat as number) - (b.seat as number))[
+      Math.floor(Math.random() * active.length)
+    ]
   } else {
     dealer = nextPlayerClockwise(active, next.dealerSeat)
   }
-  if (actorId !== state.hostPlayerId && !active.some((player) => player.id === actorId)) throw new GameError('Take an active seat before starting the hand.')
+  if (actorId !== state.hostPlayerId && !active.some((player) => player.id === actorId))
+    throw new GameError('Take an active seat before starting the hand.')
 
   const smallBlind = active.length === 2 ? dealer : nextPlayerClockwise(active, dealer.seat as number)
   const bigBlind = nextPlayerClockwise(active, smallBlind.seat as number)
@@ -324,7 +400,12 @@ function startNewHand(state: RoomState, actorId: string) {
   hand.pots = buildPots(hand)
   if (!state.hand) next.joinsLocked = true
   next.phase = 'preparing'
-  return record(next, actorId, 'hand-prepared', `Hand ${hand.number}: ${dealer.name} is dealing to ${active.length} players.`)
+  return record(
+    next,
+    actorId,
+    'hand-prepared',
+    `Hand ${hand.number}: ${dealer.name} is dealing to ${active.length} players.`,
+  )
 }
 
 function applyQueuedChanges(state: RoomState) {
@@ -349,7 +430,15 @@ function postForcedBet(state: RoomState, playerId: string, requested: number, ty
   player.stack -= amount
   hand.totalContributions[playerId] += amount
   if (type !== 'ante') hand.streetContributions[playerId] += amount
-  hand.actions.push({ id: uid(), playerId, type, amount, toAmount: hand.streetContributions[playerId], street: hand.street, at: now() })
+  hand.actions.push({
+    id: uid(),
+    playerId,
+    type,
+    amount,
+    toAmount: hand.streetContributions[playerId],
+    street: hand.street,
+    at: now(),
+  })
   if (player.stack === 0 && !hand.allInPlayerIds.includes(playerId)) hand.allInPlayerIds.push(playerId)
 }
 
@@ -383,8 +472,14 @@ function activePhase(phase: RoomPhase): phase is Street {
   return phase === 'preflop' || phase === 'flop' || phase === 'turn' || phase === 'river'
 }
 
-function act(state: RoomState, actorId: string, type: 'fold' | 'check' | 'call' | 'raise' | 'all-in', raiseTo?: number) {
-  if (!activePhase(state.phase) || !state.hand) throw new GameError('The hand is not waiting for a player action.')
+function act(
+  state: RoomState,
+  actorId: string,
+  type: 'fold' | 'check' | 'call' | 'raise' | 'all-in',
+  raiseTo?: number,
+) {
+  if (!activePhase(state.phase) || !state.hand)
+    throw new GameError('The hand is not waiting for a player action.')
   if (state.hand.actorPlayerId !== actorId) throw new GameError('It is not your turn.')
   const next = clone(state)
   const hand = next.hand as HandState
@@ -405,10 +500,17 @@ function act(state: RoomState, actorId: string, type: 'fold' | 'check' | 'call' 
     const amount = Math.min(player.stack, toCall)
     commit(next, actorId, amount)
     markActed(hand, actorId)
-    pushAction(hand, actorId, player.stack === 0 ? 'all-in' : 'call', amount, hand.streetContributions[actorId])
+    pushAction(
+      hand,
+      actorId,
+      player.stack === 0 ? 'all-in' : 'call',
+      amount,
+      hand.streetContributions[actorId],
+    )
   } else {
     const target = type === 'all-in' ? contribution + player.stack : raiseTo
-    if (target === undefined || !Number.isSafeInteger(target)) throw new GameError('Choose a valid raise amount.')
+    if (target === undefined || !Number.isSafeInteger(target))
+      throw new GameError('Choose a valid raise amount.')
     const maximum = contribution + player.stack
     if (target > maximum) throw new GameError(`Your maximum is ${formatChips(maximum)}.`)
     if (target <= contribution) throw new GameError('Raise amount must add chips to the pot.')
@@ -419,8 +521,10 @@ function act(state: RoomState, actorId: string, type: 'fold' | 'check' | 'call' 
       markActed(hand, actorId)
       pushAction(hand, actorId, 'all-in', amount, target)
     } else {
-      if (actionablePlayers(next).length <= 1) throw new GameError('Everyone else is all-in. You may only call or fold.')
-      if (!canPlayerRaise(hand, actorId)) throw new GameError('Betting was not reopened, so you may only call or fold.')
+      if (actionablePlayers(next).length <= 1)
+        throw new GameError('Everyone else is all-in. You may only call or fold.')
+      if (!canPlayerRaise(hand, actorId))
+        throw new GameError('Betting was not reopened, so you may only call or fold.')
       const increment = target - hand.currentBet
       const isAllIn = target === maximum
       if (increment < hand.minimumRaise && !isAllIn) {
@@ -431,7 +535,13 @@ function act(state: RoomState, actorId: string, type: 'fold' | 'check' | 'call' 
       hand.currentBet = target
       if (increment >= hand.minimumRaise) hand.minimumRaise = increment
       markActed(hand, actorId)
-      pushAction(hand, actorId, isAllIn ? 'all-in' : contribution === 0 && toCall === 0 ? 'bet' : 'raise', amount, target)
+      pushAction(
+        hand,
+        actorId,
+        isAllIn ? 'all-in' : contribution === 0 && toCall === 0 ? 'bet' : 'raise',
+        amount,
+        target,
+      )
     }
   }
 
@@ -459,7 +569,13 @@ function commit(state: RoomState, playerId: string, amount: number) {
   if (player.stack === 0 && !hand.allInPlayerIds.includes(playerId)) hand.allInPlayerIds.push(playerId)
 }
 
-function pushAction(hand: HandState, playerId: string, type: HandAction['type'], amount: number, toAmount?: number) {
+function pushAction(
+  hand: HandState,
+  playerId: string,
+  type: HandAction['type'],
+  amount: number,
+  toAmount?: number,
+) {
   hand.actions.push({ id: uid(), playerId, type, amount, toAmount, street: hand.street, at: now() })
 }
 
@@ -473,9 +589,11 @@ function actionablePlayers(state: RoomState) {
 }
 
 function needsAction(hand: HandState, playerId: string) {
-  return !hand.foldedPlayerIds.includes(playerId)
-    && !hand.allInPlayerIds.includes(playerId)
-    && (!hand.actedThisStreet[playerId] || hand.streetContributions[playerId] < hand.currentBet)
+  return (
+    !hand.foldedPlayerIds.includes(playerId) &&
+    !hand.allInPlayerIds.includes(playerId) &&
+    (!hand.actedThisStreet[playerId] || hand.streetContributions[playerId] < hand.currentBet)
+  )
 }
 
 function nextNeedingAction(state: RoomState, afterPlayerId: string) {
@@ -491,7 +609,9 @@ function nextNeedingAction(state: RoomState, afterPlayerId: string) {
 
 function bettingRoundComplete(state: RoomState) {
   const hand = state.hand as HandState
-  return actionablePlayers(state).every((id) => hand.actedThisStreet[id] && hand.streetContributions[id] === hand.currentBet)
+  return actionablePlayers(state).every(
+    (id) => hand.actedThisStreet[id] && hand.streetContributions[id] === hand.currentBet,
+  )
 }
 
 function advanceAfterAction(state: RoomState, actorId: string) {
@@ -499,11 +619,12 @@ function advanceAfterAction(state: RoomState, actorId: string) {
   const remaining = nonFoldedIds(hand)
   const actor = getPlayer(state, actorId)
   const action = hand.actions[hand.actions.length - 1]
-  const description = action.type === 'fold'
-    ? `${actor.name} folded.`
-    : action.type === 'check'
-      ? `${actor.name} checked.`
-      : `${actor.name} ${action.type === 'call' ? 'called' : action.type === 'all-in' ? 'went all-in for' : action.type === 'bet' ? 'bet' : 'raised to'} ${formatChips(action.type === 'call' ? action.amount : action.toAmount ?? action.amount)}.`
+  const description =
+    action.type === 'fold'
+      ? `${actor.name} folded.`
+      : action.type === 'check'
+        ? `${actor.name} checked.`
+        : `${actor.name} ${action.type === 'call' ? 'called' : action.type === 'all-in' ? 'went all-in for' : action.type === 'bet' ? 'bet' : 'raised to'} ${formatChips(action.type === 'call' ? action.amount : (action.toAmount ?? action.amount))}.`
 
   if (remaining.length === 1) {
     reconcileUncalled(state)
@@ -519,8 +640,9 @@ function advanceAfterAction(state: RoomState, actorId: string) {
 
   const active = actionablePlayers(state)
   // A short all-in blind can leave the bet above what anyone still in the hand has put in.
-  const soleMatched = active.length === 1
-    && remaining.every((id) => hand.totalContributions[id] <= hand.totalContributions[active[0]])
+  const soleMatched =
+    active.length === 1 &&
+    remaining.every((id) => hand.totalContributions[id] <= hand.totalContributions[active[0]])
   const nextActor = soleMatched ? null : nextNeedingAction(state, actorId)
   if (nextActor) {
     hand.actorPlayerId = nextActor
@@ -533,7 +655,9 @@ function advanceAfterAction(state: RoomState, actorId: string) {
     hand.actorPlayerId = null
     if (hand.street === 'river') state.phase = 'showdown'
     else if (active.length <= 1) state.phase = 'runout'
-    else state.phase = hand.street === 'preflop' ? 'await-flop' : hand.street === 'flop' ? 'await-turn' : 'await-river'
+    else
+      state.phase =
+        hand.street === 'preflop' ? 'await-flop' : hand.street === 'flop' ? 'await-turn' : 'await-river'
     return record(state, actorId, 'betting-closed', `${description} Betting closed on the ${hand.street}.`)
   }
 
@@ -584,7 +708,8 @@ function streetDealt(state: RoomState, actorId: string) {
 }
 
 function runoutComplete(state: RoomState, actorId: string) {
-  if (state.phase !== 'runout' || !state.hand) throw new GameError('The table is not waiting for an all-in runout.')
+  if (state.phase !== 'runout' || !state.hand)
+    throw new GameError('The table is not waiting for an all-in runout.')
   requireHostOrDealer(state, actorId)
   const next = clone(state)
   ;(next.hand as HandState).street = 'river'
@@ -592,7 +717,11 @@ function runoutComplete(state: RoomState, actorId: string) {
   return record(next, actorId, 'runout-complete', 'Physical board completed. Choose the winners.')
 }
 
-function awardPots(state: RoomState, actorId: string, awards: Array<{ potIndex: number; winnerIds: string[] }>) {
+function awardPots(
+  state: RoomState,
+  actorId: string,
+  awards: Array<{ potIndex: number; winnerIds: string[] }>,
+) {
   if (state.phase !== 'showdown' || !state.hand) throw new GameError('The hand is not at showdown.')
   requireHostOrDealer(state, actorId)
   const next = clone(state)
@@ -604,7 +733,8 @@ function awardPots(state: RoomState, actorId: string, awards: Array<{ potIndex: 
   hand.pots.forEach((pot, index) => {
     const winners = [...new Set(byIndex.get(index) ?? [])]
     if (winners.length === 0) throw new GameError(`Choose a winner for pot ${index + 1}.`)
-    if (winners.some((id) => !pot.eligiblePlayerIds.includes(id))) throw new GameError(`A selected player is not eligible for pot ${index + 1}.`)
+    if (winners.some((id) => !pot.eligiblePlayerIds.includes(id)))
+      throw new GameError(`A selected player is not eligible for pot ${index + 1}.`)
     const share = Math.floor(pot.amount / winners.length)
     let remainder = pot.amount % winners.length
     const orderedWinners = clockwiseFromDealer(next, winners)
@@ -612,7 +742,9 @@ function awardPots(state: RoomState, actorId: string, awards: Array<{ potIndex: 
       getPlayer(next, winnerId).stack += share + (remainder > 0 ? 1 : 0)
       remainder = Math.max(0, remainder - 1)
     }
-    summaries.push(`${orderedWinners.map((id) => getPlayer(next, id).name).join(' & ')} won ${formatChips(pot.amount)}`)
+    summaries.push(
+      `${orderedWinners.map((id) => getPlayer(next, id).name).join(' & ')} won ${formatChips(pot.amount)}`,
+    )
   })
   hand.actorPlayerId = null
   hand.resultSummary = summaries.join(' · ')
@@ -625,8 +757,10 @@ function clockwiseFromDealer(state: RoomState, ids: string[]) {
   return ids
     .map((id) => getPlayer(state, id))
     .sort((a, b) => {
-      const rawDistanceA = ((a.seat as number) - dealerSeat + state.settings.maxSeats) % state.settings.maxSeats
-      const rawDistanceB = ((b.seat as number) - dealerSeat + state.settings.maxSeats) % state.settings.maxSeats
+      const rawDistanceA =
+        ((a.seat as number) - dealerSeat + state.settings.maxSeats) % state.settings.maxSeats
+      const rawDistanceB =
+        ((b.seat as number) - dealerSeat + state.settings.maxSeats) % state.settings.maxSeats
       const distanceA = rawDistanceA === 0 ? state.settings.maxSeats : rawDistanceA
       const distanceB = rawDistanceB === 0 ? state.settings.maxSeats : rawDistanceB
       return distanceA - distanceB
@@ -654,10 +788,17 @@ function requestRebuy(state: RoomState, actorId: string, amount: number) {
   const next = clone(state)
   const player = getPlayer(next, actorId)
   if (player.seat === null) throw new GameError('Take a seat before requesting more chips.')
-  if (player.pendingRebuy > 0 || player.queuedRebuy > 0) throw new GameError('Your rebuy is already waiting to be added.')
-  if (amount < next.settings.minBuyIn || amount > next.settings.maxBuyIn) throw new GameError('Rebuy is outside the table limits.')
+  if (player.pendingRebuy > 0 || player.queuedRebuy > 0)
+    throw new GameError('Your rebuy is already waiting to be added.')
+  if (amount < next.settings.minBuyIn || amount > next.settings.maxBuyIn)
+    throw new GameError('Rebuy is outside the table limits.')
   player.pendingRebuy = amount
-  return record(next, actorId, 'rebuy-requested', `${player.name} requested ${formatChips(amount)} more chips.`)
+  return record(
+    next,
+    actorId,
+    'rebuy-requested',
+    `${player.name} requested ${formatChips(amount)} more chips.`,
+  )
 }
 
 function approveRebuy(state: RoomState, actorId: string, playerId: string) {
@@ -673,14 +814,20 @@ function approveRebuy(state: RoomState, actorId: string, playerId: string) {
   } else {
     player.queuedRebuy += amount
   }
-  return record(next, actorId, 'rebuy-approved', `${player.name} received ${formatChips(amount)} more chips${tableIsBetweenHands(next) ? '.' : ' after the current hand.'}`)
+  return record(
+    next,
+    actorId,
+    'rebuy-approved',
+    `${player.name} received ${formatChips(amount)} more chips${tableIsBetweenHands(next) ? '.' : ' after the current hand.'}`,
+  )
 }
 
 function leaveSeat(state: RoomState, actorId: string) {
   if (!tableIsBetweenHands(state)) throw new GameError('Cash out after the current hand.')
   const next = clone(state)
   const player = getPlayer(next, actorId)
-  if (player.pendingRebuy || player.queuedRebuy) throw new GameError('Resolve the pending rebuy before cashing out.')
+  if (player.pendingRebuy || player.queuedRebuy)
+    throw new GameError('Resolve the pending rebuy before cashing out.')
   const amount = player.stack
   player.cashOut += amount
   player.stack = 0
@@ -713,7 +860,10 @@ export function roomChipBalance(state: RoomState) {
   const stacks = state.players.reduce((sum, player) => sum + player.stack, 0)
   const cashOuts = state.players.reduce((sum, player) => sum + player.cashOut, 0)
   const effectivePhase = state.phase === 'paused' ? state.phaseBeforePause : state.phase
-  const livePot = ['hand-complete', 'reviewing', 'closed'].includes(effectivePhase ?? '') || !state.hand ? 0 : Object.values(state.hand.totalContributions).reduce((a, b) => a + b, 0)
+  const livePot =
+    ['hand-complete', 'reviewing', 'closed'].includes(effectivePhase ?? '') || !state.hand
+      ? 0
+      : Object.values(state.hand.totalContributions).reduce((a, b) => a + b, 0)
   return { totalIn, stacks, cashOuts, livePot, balanced: totalIn === stacks + cashOuts + livePot }
 }
 
@@ -724,7 +874,8 @@ export function legalActions(state: RoomState, playerId: string) {
   const contribution = hand.streetContributions[playerId]
   const toCall = Math.max(0, hand.currentBet - contribution)
   const maximumTo = contribution + player.stack
-  const canRaise = maximumTo > hand.currentBet && actionablePlayers(state).length > 1 && canPlayerRaise(hand, playerId)
+  const canRaise =
+    maximumTo > hand.currentBet && actionablePlayers(state).length > 1 && canPlayerRaise(hand, playerId)
   return {
     toCall: Math.min(toCall, player.stack),
     canCheck: toCall === 0,
@@ -739,27 +890,35 @@ export function formatChips(value: number) {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)
 }
 
-
 function requireHost(state: RoomState, actorId: string) {
   if (state.hostPlayerId !== actorId) throw new GameError('Only the host can do that.')
 }
 function requireReason(reason: string) {
-  if (reason.trim().length < 8 || reason.length > 200) throw new GameError('Explain the correction in 8–200 characters.')
+  if (reason.trim().length < 8 || reason.length > 200)
+    throw new GameError('Explain the correction in 8–200 characters.')
 }
 function transferHost(state: RoomState, actorId: string, playerId: string) {
   requireHost(state, actorId)
   const target = getPlayer(state, playerId)
-  if (target.id === actorId || !target.connected || target.seat === null) throw new GameError('Choose another connected, seated player.')
+  if (target.id === actorId || !target.connected || target.seat === null)
+    throw new GameError('Choose another connected, seated player.')
   const next = clone(state)
   for (const player of next.players) player.isHost = player.id === playerId
   next.hostPlayerId = playerId
-  return record(next, actorId, 'host-transferred', `${getPlayer(state, actorId).name} made ${target.name} the host.`)
+  return record(
+    next,
+    actorId,
+    'host-transferred',
+    `${getPlayer(state, actorId).name} made ${target.name} the host.`,
+  )
 }
 function claimHost(state: RoomState, actorId: string) {
   const host = getPlayer(state, state.hostPlayerId)
-  if (host.connected || !host.disconnectedAt || now() - host.disconnectedAt < 60000) throw new GameError('Host recovery is available after the host has been disconnected for one minute.')
+  if (host.connected || !host.disconnectedAt || now() - host.disconnectedAt < 60000)
+    throw new GameError('Host recovery is available after the host has been disconnected for one minute.')
   const actor = getPlayer(state, actorId)
-  if (actor.seat === null || !actor.connected) throw new GameError('Only a connected, seated player can recover the table.')
+  if (actor.seat === null || !actor.connected)
+    throw new GameError('Only a connected, seated player can recover the table.')
   const next = clone(state)
   for (const player of next.players) player.isHost = player.id === actorId
   next.hostPlayerId = actorId
@@ -769,29 +928,48 @@ function hostFold(state: RoomState, actorId: string, playerId: string, reason: s
   requireHost(state, actorId)
   requireReason(reason)
   const player = getPlayer(state, playerId)
-  if (player.connected || state.hand?.actorPlayerId !== playerId) throw new GameError('Only a disconnected player whose turn it is can be folded by the host.')
+  if (player.connected || state.hand?.actorPlayerId !== playerId)
+    throw new GameError('Only a disconnected player whose turn it is can be folded by the host.')
   const next = act(state, playerId, 'fold')
   next.events.pop()
   next.sequence -= 1
-  return record(next, actorId, 'host-fold', `${getPlayer(state, actorId).name} recorded a fold for ${player.name}: ${reason.trim()}${next.hand?.resultSummary ? ` ${next.hand.resultSummary}` : ''}`)
+  return record(
+    next,
+    actorId,
+    'host-fold',
+    `${getPlayer(state, actorId).name} recorded a fold for ${player.name}: ${reason.trim()}${next.hand?.resultSummary ? ` ${next.hand.resultSummary}` : ''}`,
+  )
 }
-function correctChips(state: RoomState, actorId: string, command: Extract<GameCommand, { type: 'correct-chips' }>) {
+function correctChips(
+  state: RoomState,
+  actorId: string,
+  command: Extract<GameCommand, { type: 'correct-chips' }>,
+) {
   requireHost(state, actorId)
   requireReason(command.reason)
-  if (!tableIsBetweenHands(state) && state.phase !== 'reviewing') throw new GameError('Chip corrections are available between hands or during final review.')
+  if (!tableIsBetweenHands(state) && state.phase !== 'reviewing')
+    throw new GameError('Chip corrections are available between hands or during final review.')
   positiveInteger(command.amount, 'Correction')
   if (command.fromPlayerId === command.toPlayerId) throw new GameError('Choose two different players.')
   const next = clone(state)
-  const from = getPlayer(next, command.fromPlayerId), to = getPlayer(next, command.toPlayerId)
-  if (from.seat === null || to.seat === null || from.stack < command.amount) throw new GameError('Choose seated players and an amount within the source stack.')
+  const from = getPlayer(next, command.fromPlayerId),
+    to = getPlayer(next, command.toPlayerId)
+  if (from.seat === null || to.seat === null || from.stack < command.amount)
+    throw new GameError('Choose seated players and an amount within the source stack.')
   from.stack -= command.amount
   to.stack += command.amount
   if (next.review) next.review.confirmedPlayerIds = []
-  return record(next, actorId, 'chips-corrected', `Host moved ${formatChips(command.amount)} from ${from.name} to ${to.name}: ${command.reason.trim()}`)
+  return record(
+    next,
+    actorId,
+    'chips-corrected',
+    `Host moved ${formatChips(command.amount)} from ${from.name} to ${to.name}: ${command.reason.trim()}`,
+  )
 }
 function rejectRebuy(state: RoomState, actorId: string, playerId: string) {
   requireHost(state, actorId)
-  const next = clone(state), player = getPlayer(next, playerId)
+  const next = clone(state),
+    player = getPlayer(next, playerId)
   if (!player.pendingRebuy) throw new GameError('No pending request to decline.')
   player.pendingRebuy = 0
   return record(next, actorId, 'rebuy-declined', `Host declined ${player.name}’s rebuy request.`)
@@ -799,13 +977,20 @@ function rejectRebuy(state: RoomState, actorId: string, playerId: string) {
 function beginReview(state: RoomState, actorId: string) {
   requireHost(state, actorId)
   if (!tableIsBetweenHands(state)) throw new GameError('Finish the current hand before reviewing results.')
-  if (state.players.some(player => player.pendingRebuy)) throw new GameError('Approve or decline pending rebuys first.')
+  if (state.players.some((player) => player.pendingRebuy))
+    throw new GameError('Approve or decline pending rebuys first.')
   const next = clone(state)
   applyQueuedChanges(next)
-  if (!roomChipBalance(next).balanced) throw new GameError('Chip totals must balance before ending the session.')
+  if (!roomChipBalance(next).balanced)
+    throw new GameError('Chip totals must balance before ending the session.')
   next.phase = 'reviewing'
   next.review = { confirmedPlayerIds: [], startedAt: now() }
-  return record(next, actorId, 'review-started', 'Host opened final results for everyone to review. Play is on hold.')
+  return record(
+    next,
+    actorId,
+    'review-started',
+    'Host opened final results for everyone to review. Play is on hold.',
+  )
 }
 function confirmResult(state: RoomState, actorId: string) {
   if (state.phase !== 'reviewing' || !state.review) throw new GameError('Results are not being reviewed yet.')
@@ -813,7 +998,12 @@ function confirmResult(state: RoomState, actorId: string) {
   if (state.review.confirmedPlayerIds.includes(actorId)) return state
   const next = clone(state)
   next.review!.confirmedPlayerIds.push(actorId)
-  return record(next, actorId, 'result-confirmed', `${getPlayer(state, actorId).name} confirmed their final result.`)
+  return record(
+    next,
+    actorId,
+    'result-confirmed',
+    `${getPlayer(state, actorId).name} confirmed their final result.`,
+  )
 }
 function cancelReview(state: RoomState, actorId: string) {
   requireHost(state, actorId)
@@ -821,22 +1011,42 @@ function cancelReview(state: RoomState, actorId: string) {
   const next = clone(state)
   next.review = null
   next.phase = next.hand ? 'hand-complete' : 'waiting'
-  return record(next, actorId, 'review-cancelled', 'Host resumed play. Previous result confirmations were cleared.')
+  return record(
+    next,
+    actorId,
+    'review-cancelled',
+    'Host resumed play. Previous result confirmations were cleared.',
+  )
 }
 function endSession(state: RoomState, actorId: string, reason?: string) {
   requireHost(state, actorId)
-  if (state.phase !== 'reviewing' || !state.review) throw new GameError('Open final review before closing the session.')
-  const missing = state.players.filter(p => p.buyIn > 0 && !state.review!.confirmedPlayerIds.includes(p.id))
+  if (state.phase !== 'reviewing' || !state.review)
+    throw new GameError('Open final review before closing the session.')
+  const missing = state.players.filter((p) => p.buyIn > 0 && !state.review!.confirmedPlayerIds.includes(p.id))
   if (missing.length) {
-    if (!reason) throw new GameError('Wait for everyone to confirm, or explain why you are closing without their confirmation.')
+    if (!reason)
+      throw new GameError(
+        'Wait for everyone to confirm, or explain why you are closing without their confirmation.',
+      )
     requireReason(reason)
   }
   if (!roomChipBalance(state).balanced) throw new GameError('Chip totals must balance before closing.')
   const next = clone(state)
-  for (const player of next.players) { player.cashOut += player.stack; player.stack = 0; player.seat = null; player.pendingRebuy = 0; player.queuedRebuy = 0 }
+  for (const player of next.players) {
+    player.cashOut += player.stack
+    player.stack = 0
+    player.seat = null
+    player.pendingRebuy = 0
+    player.queuedRebuy = 0
+  }
   next.phase = 'closed'
   next.closedAt = now()
   next.undo = null
   next.correction = null
-  return record(next, actorId, 'session-closed', `Session closed. All remaining stacks were recorded as cash-outs.${missing.length ? ` Unconfirmed: ${missing.map(p => p.name).join(', ')}. Host note: ${reason!.trim()}` : ' Everyone confirmed their result.'}`)
+  return record(
+    next,
+    actorId,
+    'session-closed',
+    `Session closed. All remaining stacks were recorded as cash-outs.${missing.length ? ` Unconfirmed: ${missing.map((p) => p.name).join(', ')}. Host note: ${reason!.trim()}` : ' Everyone confirmed their result.'}`,
+  )
 }

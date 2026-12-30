@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test'
 
-test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next hand', async ({ browser, baseURL }) => {
+test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next hand', async ({
+  browser,
+  baseURL,
+}) => {
   const a = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const b = await browser.newContext({ viewport: { width: 390, height: 844 } })
-  const host = await a.newPage(), guest = await b.newPage()
+  const host = await a.newPage(),
+    guest = await b.newPage()
   try {
     await host.goto(baseURL!)
     await host.getByRole('textbox', { name: 'Your nickname', exact: true }).fill('Host')
@@ -20,7 +24,7 @@ test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next h
     await guest.getByRole('button', { name: /Sit out next hand/ }).click()
     await guest.getByRole('dialog').waitFor({ state: 'detached' })
     await expect(guest.getByText('Sitting out next hand', { exact: true })).toBeVisible()
-    const actor = await host.getByRole('button', { name: 'Fold', exact: true }).isVisible() ? host : guest
+    const actor = (await host.getByRole('button', { name: 'Fold', exact: true }).isVisible()) ? host : guest
     await actor.getByRole('button', { name: 'Fold', exact: true }).click()
     await expect(host.getByText('Guest is sitting out', { exact: true })).toBeVisible()
     await expect(host.getByRole('button', { name: 'New hand', exact: true })).toHaveCount(0)
@@ -42,5 +46,8 @@ test('two phones: lock, sit-out recovery, refresh, offline reconnect, and next h
     for (const page of [host, guest]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
-  } finally { await a.close(); await b.close() }
+  } finally {
+    await a.close()
+    await b.close()
+  }
 })

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ClientCommandMessage, GameCommand, RoomSession, RoomState, ServerMessage } from '../../shared/types'
+import type {
+  ClientCommandMessage,
+  GameCommand,
+  RoomSession,
+  RoomState,
+  ServerMessage,
+} from '../../shared/types'
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'offline'
 
@@ -19,17 +25,33 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
   const clearPending = useCallback(() => {
     pendingRef.current = null
     setPending(false)
-    try { localStorage.removeItem(key) } catch { /* in-memory session remains usable */ }
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      /* in-memory session remains usable */
+    }
   }, [key])
 
   useEffect(() => {
-    let disposed = false, connecting = false, retries = 0, lastMessage = Date.now()
+    let disposed = false,
+      connecting = false,
+      retries = 0,
+      lastMessage = Date.now()
     let reconnect: ReturnType<typeof setTimeout> | undefined
     let opening: ReturnType<typeof setTimeout> | undefined
-    const restored = (() => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') as ClientCommandMessage | null } catch { return null } })()
+    const restored = (() => {
+      try {
+        return JSON.parse(localStorage.getItem(key) ?? 'null') as ClientCommandMessage | null
+      } catch {
+        return null
+      }
+    })()
     pendingRef.current = restored
     setPending(Boolean(restored))
-    const update = (next: RoomState) => { stateRef.current = next; setState(next) }
+    const update = (next: RoomState) => {
+      stateRef.current = next
+      setState(next)
+    }
     const schedule = () => {
       if (disposed) return
       clearTimeout(reconnect)
@@ -38,7 +60,11 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
     }
     const transmitPending = () => {
       if (pendingRef.current && socketRef.current?.readyState === WebSocket.OPEN) {
-        try { socketRef.current.send(JSON.stringify(pendingRef.current)) } catch { socketRef.current.close() }
+        try {
+          socketRef.current.send(JSON.stringify(pendingRef.current))
+        } catch {
+          socketRef.current.close()
+        }
       }
     }
     const connect = async () => {
@@ -46,15 +72,25 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
       connecting = true
       setConnection(retries ? 'reconnecting' : 'connecting')
       try {
-        const response = await fetch(`/api/rooms/${session.roomCode}/snapshot`, { headers: { authorization: `Bearer ${session.token}` }, signal: AbortSignal.timeout(8000) })
+        const response = await fetch(`/api/rooms/${session.roomCode}/snapshot`, {
+          headers: { authorization: `Bearer ${session.token}` },
+          signal: AbortSignal.timeout(8000),
+        })
         if (disposed) return
-        if (response.status === 401 || response.status === 404 || response.status === 410) { clearPending(); invalidRef.current(); return }
+        if (response.status === 401 || response.status === 404 || response.status === 410) {
+          clearPending()
+          invalidRef.current()
+          return
+        }
         if (!response.ok) throw new Error('The table is temporarily unavailable. Reconnecting…')
-        const snapshot = await response.json() as { state: RoomState }
+        const snapshot = (await response.json()) as { state: RoomState }
         if (disposed) return
         if (!stateRef.current || snapshot.state.sequence >= stateRef.current.sequence) update(snapshot.state)
         const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-        const socket = new WebSocket(`${protocol}//${location.host}/api/rooms/${session.roomCode}/ws`, ['poker-offline', session.token])
+        const socket = new WebSocket(`${protocol}//${location.host}/api/rooms/${session.roomCode}/ws`, [
+          'poker-offline',
+          session.token,
+        ])
         socketRef.current = socket
         opening = setTimeout(() => socket.close(), 8000)
         socket.onopen = () => {
@@ -65,17 +101,27 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
           setConnection('connected')
           transmitPending()
         }
-        socket.onmessage = event => {
+        socket.onmessage = (event) => {
           if (disposed || socketRef.current !== socket) return
           lastMessage = Date.now()
           let message: ServerMessage
-          try { message = JSON.parse(event.data) as ServerMessage } catch { return socket.close() }
+          try {
+            message = JSON.parse(event.data) as ServerMessage
+          } catch {
+            return socket.close()
+          }
           if (message.type === 'pong') return
           if (message.type === 'snapshot') {
-            if (!stateRef.current || message.state.sequence >= stateRef.current.sequence) update(message.state)
-            if (message.ackCommandId === pendingRef.current?.commandId) { clearPending(); setNotice('Action confirmed'); setError('') }
+            if (!stateRef.current || message.state.sequence >= stateRef.current.sequence)
+              update(message.state)
+            if (message.ackCommandId === pendingRef.current?.commandId) {
+              clearPending()
+              setNotice('Action confirmed')
+              setError('')
+            }
           } else {
-            if (message.state && (!stateRef.current || message.state.sequence >= stateRef.current.sequence)) update(message.state)
+            if (message.state && (!stateRef.current || message.state.sequence >= stateRef.current.sequence))
+              update(message.state)
             if (message.commandId === pendingRef.current?.commandId) clearPending()
             setError(`${message.commandId ? 'Action not recorded. ' : ''}${message.message}`)
           }
@@ -88,22 +134,40 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
         }
         socket.onerror = () => socket.close()
       } catch (caught) {
-        if (!disposed) { setError(caught instanceof Error ? caught.message : 'Reconnecting…'); schedule() }
-      } finally { connecting = false }
+        if (!disposed) {
+          setError(caught instanceof Error ? caught.message : 'Reconnecting…')
+          schedule()
+        }
+      } finally {
+        connecting = false
+      }
     }
     const foreground = () => {
       if (document.visibilityState === 'hidden') return
       const socket = socketRef.current
       if (socket?.readyState === WebSocket.OPEN && Date.now() - lastMessage > 25000) socket.close()
-      else if (!socket || socket.readyState === WebSocket.CLOSED) { clearTimeout(reconnect); void connect() }
-      else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }))
+      else if (!socket || socket.readyState === WebSocket.CLOSED) {
+        clearTimeout(reconnect)
+        void connect()
+      } else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }))
     }
-    const offline = () => { setConnection('offline'); socketRef.current?.close() }
+    const offline = () => {
+      setConnection('offline')
+      socketRef.current?.close()
+    }
     const heartbeat = setInterval(() => {
       const socket = socketRef.current
       if (!socket || socket.readyState !== WebSocket.OPEN) return
-      if (Date.now() - lastMessage > 25000) { socket.close(); return }
-      try { socket.send(JSON.stringify({ type: 'ping' })); transmitPending() } catch { socket.close() }
+      if (Date.now() - lastMessage > 25000) {
+        socket.close()
+        return
+      }
+      try {
+        socket.send(JSON.stringify({ type: 'ping' }))
+        transmitPending()
+      } catch {
+        socket.close()
+      }
     }, 5000)
     window.addEventListener('online', foreground)
     window.addEventListener('offline', offline)
@@ -111,10 +175,14 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
     void connect()
     return () => {
       disposed = true
-      clearTimeout(reconnect); clearTimeout(opening); clearInterval(heartbeat)
-      window.removeEventListener('online', foreground); window.removeEventListener('offline', offline)
+      clearTimeout(reconnect)
+      clearTimeout(opening)
+      clearInterval(heartbeat)
+      window.removeEventListener('online', foreground)
+      window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', foreground)
-      socketRef.current?.close(); socketRef.current = null
+      socketRef.current?.close()
+      socketRef.current = null
     }
   }, [session, key, clearPending])
 
@@ -124,16 +192,38 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
     return () => clearTimeout(timer)
   }, [notice])
 
-  const send = useCallback((command: GameCommand) => {
-    const socket = socketRef.current, current = stateRef.current
-    if (!socket || socket.readyState !== WebSocket.OPEN || !current) { setError('Reconnect before taking an action. Nothing was sent.'); return false }
-    if (pendingRef.current) return false
-    const message: ClientCommandMessage = { type: 'command', commandId: crypto.randomUUID(), expectedSequence: current.sequence, command }
-    pendingRef.current = message
-    try { localStorage.setItem(key, JSON.stringify(message)) } catch { /* retry survives this tab's connection loss */ }
-    setPending(true); setError(''); setNotice('')
-    try { socket.send(JSON.stringify(message)) } catch { socket.close() }
-    return true
-  }, [key])
+  const send = useCallback(
+    (command: GameCommand) => {
+      const socket = socketRef.current,
+        current = stateRef.current
+      if (!socket || socket.readyState !== WebSocket.OPEN || !current) {
+        setError('Reconnect before taking an action. Nothing was sent.')
+        return false
+      }
+      if (pendingRef.current) return false
+      const message: ClientCommandMessage = {
+        type: 'command',
+        commandId: crypto.randomUUID(),
+        expectedSequence: current.sequence,
+        command,
+      }
+      pendingRef.current = message
+      try {
+        localStorage.setItem(key, JSON.stringify(message))
+      } catch {
+        /* retry survives this tab's connection loss */
+      }
+      setPending(true)
+      setError('')
+      setNotice('')
+      try {
+        socket.send(JSON.stringify(message))
+      } catch {
+        socket.close()
+      }
+      return true
+    },
+    [key],
+  )
   return { state, connection, pending, notice, error, clearError: () => setError(''), send }
 }

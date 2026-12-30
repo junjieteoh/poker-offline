@@ -7,7 +7,7 @@ await vite.listen()
 // Reject non-loopback peers before reading a request. Darwin reports the
 // interface-bound listener as *:80 even when its interface is lo0.
 const local = createHttpServer()
-local.prependListener('connection', socket => {
+local.prependListener('connection', (socket) => {
   if (socket.remoteAddress !== '127.0.0.1' || socket.localAddress !== '127.0.0.1') socket.destroy()
 })
 

@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest'
 import { renderChips } from './chip-sound'
 
-it.each([44100, 48000, 96000])('renders a clean chip push and settling tail at %i Hz', rate => {
+it.each([44100, 48000, 96000])('renders a clean chip push and settling tail at %i Hz', (rate) => {
   // Reproducible noise makes the level and timing checks independent of the device.
   let seed = 123
-  const clip = renderChips(rate, () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32))
-  const peak = (from: number, to: number) => clip.subarray(Math.floor(from * rate), Math.floor(to * rate))
-    .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
+  const clip = renderChips(rate, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const peak = (from: number, to: number) =>
+    clip
+      .subarray(Math.floor(from * rate), Math.floor(to * rate))
+      .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
   expect(clip.length).toBe(Math.ceil(1.25 * rate))
   expect(peak(0, 0.13)).toBe(0)
   expect(peak(0.14, 0.2)).toBeGreaterThan(0.05)

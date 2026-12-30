@@ -4,8 +4,18 @@ import { newShove } from './use-all-in'
 
 function shortStackTable() {
   let room = createRoomState({
-    code: 'ABC234', hostId: 'host', hostName: 'Host',
-    settings: { smallBlind: 5, bigBlind: 10, ante: 0, defaultBuyIn: 1000, minBuyIn: 100, maxBuyIn: 5000, maxSeats: 10 },
+    code: 'ABC234',
+    hostId: 'host',
+    hostName: 'Host',
+    settings: {
+      smallBlind: 5,
+      bigBlind: 10,
+      ante: 0,
+      defaultBuyIn: 1000,
+      minBuyIn: 100,
+      maxBuyIn: 5000,
+      maxSeats: 10,
+    },
   })
   room = addGuest(room, 'guest', 'Guest')
   room = applyCommand(room, 'guest', { type: 'take-seat', seat: 1 })

@@ -6,7 +6,13 @@ import './styles.css'
 import './theme.css'
 
 let updateAvailable = false
-const updateServiceWorker = registerSW({ immediate: true, onNeedRefresh() { updateAvailable = true; maybeUpdate() } })
+const updateServiceWorker = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    updateAvailable = true
+    maybeUpdate()
+  },
+})
 function maybeUpdate() {
   if (updateAvailable && !location.pathname.startsWith('/room/')) void updateServiceWorker(true)
 }

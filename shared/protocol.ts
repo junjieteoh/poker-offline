@@ -16,10 +16,15 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('runout-complete') }),
   z.object({
     type: z.literal('award-pots'),
-    awards: z.array(z.object({
-      potIndex: z.number().int().min(0).max(9),
-      winnerIds: z.array(z.string().min(1).max(100)).min(1).max(10),
-    })).min(1).max(10),
+    awards: z
+      .array(
+        z.object({
+          potIndex: z.number().int().min(0).max(9),
+          winnerIds: z.array(z.string().min(1).max(100)).min(1).max(10),
+        }),
+      )
+      .min(1)
+      .max(10),
   }),
   z.object({ type: z.literal('request-rebuy'), amount: z.number().int().positive().max(1000000000) }),
   z.object({ type: z.literal('approve-rebuy'), playerId: z.string().min(1).max(100) }),
@@ -30,8 +35,18 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('host-rewind'), reason: z.string().trim().min(8).max(200) }),
   z.object({ type: z.literal('transfer-host'), playerId: z.string().min(1).max(100) }),
   z.object({ type: z.literal('claim-host') }),
-  z.object({ type: z.literal('host-fold'), playerId: z.string().min(1).max(100), reason: z.string().trim().min(8).max(200) }),
-  z.object({ type: z.literal('correct-chips'), fromPlayerId: z.string().min(1).max(100), toPlayerId: z.string().min(1).max(100), amount: z.number().int().positive().max(1000000000), reason: z.string().trim().min(8).max(200) }),
+  z.object({
+    type: z.literal('host-fold'),
+    playerId: z.string().min(1).max(100),
+    reason: z.string().trim().min(8).max(200),
+  }),
+  z.object({
+    type: z.literal('correct-chips'),
+    fromPlayerId: z.string().min(1).max(100),
+    toPlayerId: z.string().min(1).max(100),
+    amount: z.number().int().positive().max(1000000000),
+    reason: z.string().trim().min(8).max(200),
+  }),
   z.object({ type: z.literal('reject-rebuy'), playerId: z.string().min(1).max(100) }),
   z.object({ type: z.literal('begin-review') }),
   z.object({ type: z.literal('confirm-result') }),

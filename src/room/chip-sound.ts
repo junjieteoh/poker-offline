@@ -19,20 +19,24 @@ export function renderChips(rate: number, noise = Math.random) {
       const phase = tau * frequency * t
       const attack = Math.min(1, t * 5500)
       const strike = (noise() * 2 - 1) * Math.exp(-380 * t) * (body ? 0.26 : 1.48)
-      const ring = (body ? 1 : 0.56) * Math.sin(phase) + 0.46 * Math.sin(phase * 1.73 + 0.4)
-        + 0.28 * Math.sin(phase * 2.68) + 0.15 * Math.sin(phase * 4.16)
+      const ring =
+        (body ? 1 : 0.56) * Math.sin(phase) +
+        0.46 * Math.sin(phase * 1.73 + 0.4) +
+        0.28 * Math.sin(phase * 2.68) +
+        0.15 * Math.sin(phase * 4.16)
       samples[start + i] += level * attack * (strike + ring * Math.exp(-decay * t))
     }
   }
 
   // The soft, textured slide builds with hand speed and stops as the stacks brake.
-  let soft = 0, grain = 0
+  let soft = 0,
+    grain = 0
   for (let i = Math.floor(rate * 0.185); i < rate * 0.585; i++) {
     const t = i / rate
-    const speed = Math.sin(Math.PI * (t - 0.185) / 0.4) ** 2
+    const speed = Math.sin((Math.PI * (t - 0.185)) / 0.4) ** 2
     const white = noise() * 2 - 1
-    soft += (white - soft) * (1 - Math.exp(-tau * 430 / rate))
-    grain += (white - grain) * (1 - Math.exp(-tau * (900 + speed * 2400) / rate))
+    soft += (white - soft) * (1 - Math.exp((-tau * 430) / rate))
+    grain += (white - grain) * (1 - Math.exp((-tau * (900 + speed * 2400)) / rate))
     samples[i] = speed * (soft * 0.19 + (grain - soft) * 0.032) * (0.85 + 0.15 * Math.sin(t * 290))
   }
 

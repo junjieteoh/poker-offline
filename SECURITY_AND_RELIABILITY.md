@@ -19,18 +19,18 @@ The lockfile overrides Workbox's glob dependency to pick up security fixes. Veri
 
 ## Abuse controls
 
-| Boundary | Default |
-| --- | --- |
-| Create-room requests | 10/minute per IP at the Cloudflare location |
-| Join requests | 30/minute per IP at the Cloudflare location |
-| Other API requests / WebSocket handshakes | 240/minute per IP at the Cloudflare location |
-| Non-auto-response WebSocket messages | 30 per 10 seconds across a player's attached sockets |
-| Concurrent open sockets | 3 per player |
-| HTTP JSON body | 4 KiB, checked while reading |
-| WebSocket message | 8 KiB, checked before JSON parsing |
-| Room identities | 30, including spectators |
-| Physical seats | 10 |
-| Award input | At most 10 pots and 10 winners per pot; bounded identifier lengths |
+| Boundary                                  | Default                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| Create-room requests                      | 10/minute per IP at the Cloudflare location                        |
+| Join requests                             | 30/minute per IP at the Cloudflare location                        |
+| Other API requests / WebSocket handshakes | 240/minute per IP at the Cloudflare location                       |
+| Non-auto-response WebSocket messages      | 30 per 10 seconds across a player's attached sockets               |
+| Concurrent open sockets                   | 3 per player                                                       |
+| HTTP JSON body                            | 4 KiB, checked while reading                                       |
+| WebSocket message                         | 8 KiB, checked before JSON parsing                                 |
+| Room identities                           | 30, including spectators                                           |
+| Physical seats                            | 10                                                                 |
+| Award input                               | At most 10 pots and 10 winners per pot; bounded identifier lengths |
 
 Rate-limit responses include HTTP 429, a one-minute Retry-After, and a readable message. Native edge counters are approximate/location-local, not a strict global quota or spending cap. Reconnecting replaces socket-local message windows; the edge handshake limit adds a separate bound. Exact automatic heartbeat responses avoid JavaScript work but are not an application-level global flood detector.
 
@@ -66,21 +66,21 @@ npm run test:browser
 npm audit
 ```
 
-| Scenario | Check |
-| --- | --- |
-| 1,000 randomized complete hands with 2–10 players | Fixed-seed property test; balance and non-negative stacks checked after every action |
-| 1,000 randomized contribution/fold combinations | Pot-construction property test |
-| Equal and unequal all-in splits followed by new hands | Engine regression and real WebSocket integration |
-| Lone player versus all-in opponents; short all-in blinds | Engine regressions; no extra dry-side-pot action and required blind call preserved |
-| 100 same-ID deliveries across restarts | Serialized Durable Object test harness; one accepted state transition |
-| Simultaneous conflicting taps | Same expected sequence; one succeeds, the other gets current state |
-| Storage write failure | Injected failure; no acknowledgement or chip mutation; retry succeeds |
-| Server restart | Harness reloads persisted state and reconciles socket presence |
-| Unauthorized snapshot, URL token, non-host room unlock | Rejection tests; tokens absent from snapshots |
-| Invalid JSON/commands, oversized bodies, message flood | Controlled unit/harness tests; unaffected player can continue |
-| 30-day expiry and active heartbeat exemption | Clock-controlled alarm tests; records and credentials deleted together |
-| Ten connected players, all-in split, reconnect, new hand | `smoke:hardening` against real local WebSockets |
-| Two phone-sized browsers, refresh, offline/online, participation recovery | Playwright Chromium test, with traces on failure |
+| Scenario                                                                  | Check                                                                                |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1,000 randomized complete hands with 2–10 players                         | Fixed-seed property test; balance and non-negative stacks checked after every action |
+| 1,000 randomized contribution/fold combinations                           | Pot-construction property test                                                       |
+| Equal and unequal all-in splits followed by new hands                     | Engine regression and real WebSocket integration                                     |
+| Lone player versus all-in opponents; short all-in blinds                  | Engine regressions; no extra dry-side-pot action and required blind call preserved   |
+| 100 same-ID deliveries across restarts                                    | Serialized Durable Object test harness; one accepted state transition                |
+| Simultaneous conflicting taps                                             | Same expected sequence; one succeeds, the other gets current state                   |
+| Storage write failure                                                     | Injected failure; no acknowledgement or chip mutation; retry succeeds                |
+| Server restart                                                            | Harness reloads persisted state and reconciles socket presence                       |
+| Unauthorized snapshot, URL token, non-host room unlock                    | Rejection tests; tokens absent from snapshots                                        |
+| Invalid JSON/commands, oversized bodies, message flood                    | Controlled unit/harness tests; unaffected player can continue                        |
+| 30-day expiry and active heartbeat exemption                              | Clock-controlled alarm tests; records and credentials deleted together               |
+| Ten connected players, all-in split, reconnect, new hand                  | `smoke:hardening` against real local WebSockets                                      |
+| Two phone-sized browsers, refresh, offline/online, participation recovery | Playwright Chromium test, with traces on failure                                     |
 
 The harness simulates storage failure, restart, and clock advancement. It does not reproduce Cloudflare regional outages, all runtime scheduling behavior, or physical device background suspension. Integration and browser checks complement rather than replace those tests. CI is checked in; its hosted execution depends on pushing the repository to GitHub.
 

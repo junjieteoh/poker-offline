@@ -3,10 +3,25 @@ import { addGuest, applyCommand, createRoomState, roomChipBalance, nextHandStatu
 import type { RoomState } from '../shared/types'
 
 function room() {
-  let state = createRoomState({ code: 'ABC234', hostId: 'host', hostName: 'Host', settings: { smallBlind: 5, bigBlind: 10, ante: 0, defaultBuyIn: 1000, minBuyIn: 100, maxBuyIn: 5000, maxSeats: 10 } })
+  let state = createRoomState({
+    code: 'ABC234',
+    hostId: 'host',
+    hostName: 'Host',
+    settings: {
+      smallBlind: 5,
+      bigBlind: 10,
+      ante: 0,
+      defaultBuyIn: 1000,
+      minBuyIn: 100,
+      maxBuyIn: 5000,
+      maxSeats: 10,
+    },
+  })
   state = addGuest(state, 'guest', 'Guest')
   state = applyCommand(state, 'guest', { type: 'take-seat', seat: 1 })
-  state.players.forEach(p => { p.connected = true })
+  state.players.forEach((p) => {
+    p.connected = true
+  })
   state.dealerSeat = 9
   return state
 }
@@ -16,7 +31,9 @@ function completed() {
   state = applyCommand(state, 'host', { type: 'cards-dealt' })
   return applyCommand(state, 'host', { type: 'fold' })
 }
-function net(state: RoomState) { return state.players.reduce((sum,p) => sum + p.cashOut + p.stack - p.buyIn, 0) }
+function net(state: RoomState) {
+  return state.players.reduce((sum, p) => sum + p.cashOut + p.stack - p.buyIn, 0)
+}
 
 describe('session lifecycle', () => {
   it('reviews, confirms and closes with chip conservation and immutable results', () => {
@@ -27,7 +44,7 @@ describe('session lifecycle', () => {
     state = applyCommand(state, 'guest', { type: 'confirm-result' })
     state = applyCommand(state, 'host', { type: 'end-session' })
     expect(state.phase).toBe('closed')
-    expect(state.players.every(p => p.seat === null && p.stack === 0)).toBe(true)
+    expect(state.players.every((p) => p.seat === null && p.stack === 0)).toBe(true)
     expect(roomChipBalance(state).balanced).toBe(true)
     expect(net(state)).toBe(0)
     expect(() => applyCommand(state, 'host', { type: 'take-seat', seat: 0 })).toThrow(/closed/)
@@ -36,7 +53,10 @@ describe('session lifecycle', () => {
   it('requires a visible explanation when closing unconfirmed results', () => {
     let state = applyCommand(room(), 'host', { type: 'begin-review' })
     expect(() => applyCommand(state, 'host', { type: 'end-session', reason: 'ok' })).toThrow()
-    state = applyCommand(state, 'host', { type: 'end-session', reason: 'Guest confirmed in person before leaving.' })
+    state = applyCommand(state, 'host', {
+      type: 'end-session',
+      reason: 'Guest confirmed in person before leaving.',
+    })
     expect(state.events.at(-1)?.message).toContain('Unconfirmed: Host, Guest')
     expect(state.events.at(-1)?.message).toContain('confirmed in person')
   })
@@ -55,14 +75,20 @@ describe('session lifecycle', () => {
     state = applyCommand(state, 'host', { type: 'cards-dealt' })
     state = applyCommand(state, 'host', { type: 'fold' })
     state = applyCommand(state, 'host', { type: 'begin-review' })
-    expect(state.players.find(p => p.id === 'guest')?.buyIn).toBe(1500)
-    expect(state.players.find(p => p.id === 'guest')?.queuedRebuy).toBe(0)
+    expect(state.players.find((p) => p.id === 'guest')?.buyIn).toBe(1500)
+    expect(state.players.find((p) => p.id === 'guest')?.queuedRebuy).toBe(0)
     expect(roomChipBalance(state).balanced).toBe(true)
   })
   it('corrects chips transparently and invalidates previous confirmations', () => {
     let state = applyCommand(completed(), 'host', { type: 'begin-review' })
     state = applyCommand(state, 'guest', { type: 'confirm-result' })
-    state = applyCommand(state, 'host', { type: 'correct-chips', fromPlayerId: 'guest', toPlayerId: 'host', amount: 10, reason: 'We agreed to correct the last pot.' })
+    state = applyCommand(state, 'host', {
+      type: 'correct-chips',
+      fromPlayerId: 'guest',
+      toPlayerId: 'host',
+      amount: 10,
+      reason: 'We agreed to correct the last pot.',
+    })
     expect(state.review?.confirmedPlayerIds).toEqual([])
     expect(net(state)).toBe(0)
     expect(state.events.at(-1)?.message).toContain('10 from Guest to Host')
@@ -70,7 +96,13 @@ describe('session lifecycle', () => {
   })
   it('rejects overdraws, self-transfers and non-host corrections', () => {
     const state = room()
-    const command = { type: 'correct-chips' as const, fromPlayerId: 'guest', toPlayerId: 'host', amount: 10, reason: 'Correct an agreed mistaken award.' }
+    const command = {
+      type: 'correct-chips' as const,
+      fromPlayerId: 'guest',
+      toPlayerId: 'host',
+      amount: 10,
+      reason: 'Correct an agreed mistaken award.',
+    }
     expect(() => applyCommand(state, 'guest', command)).toThrow(/host/)
     expect(() => applyCommand(state, 'host', { ...command, amount: 2000 })).toThrow(/stack/)
     expect(() => applyCommand(state, 'host', { ...command, toPlayerId: 'guest' })).toThrow(/different/)
@@ -88,7 +120,7 @@ describe('session lifecycle', () => {
   it('transfers host permissions including while paused', () => {
     let state = applyCommand(room(), 'host', { type: 'pause' })
     state = applyCommand(state, 'host', { type: 'transfer-host', playerId: 'guest' })
-    expect(state.players.filter(p => p.isHost).map(p => p.id)).toEqual(['guest'])
+    expect(state.players.filter((p) => p.isHost).map((p) => p.id)).toEqual(['guest'])
     expect(() => applyCommand(state, 'host', { type: 'resume' })).toThrow(/host/)
     expect(applyCommand(state, 'guest', { type: 'resume' }).phase).toBe('waiting')
   })
@@ -106,9 +138,19 @@ describe('session lifecycle', () => {
     let state = applyCommand(room(), 'host', { type: 'new-hand' })
     state = applyCommand(state, 'host', { type: 'cards-dealt' })
     state = applyCommand(state, 'host', { type: 'call' })
-    expect(() => applyCommand(state, 'host', { type: 'host-fold', playerId: 'guest', reason: 'Guest agreed to fold in person.' })).toThrow(/disconnected/)
+    expect(() =>
+      applyCommand(state, 'host', {
+        type: 'host-fold',
+        playerId: 'guest',
+        reason: 'Guest agreed to fold in person.',
+      }),
+    ).toThrow(/disconnected/)
     state.players[1].connected = false
-    state = applyCommand(state, 'host', { type: 'host-fold', playerId: 'guest', reason: 'Guest agreed to fold in person.' })
+    state = applyCommand(state, 'host', {
+      type: 'host-fold',
+      playerId: 'guest',
+      reason: 'Guest agreed to fold in person.',
+    })
     expect(state.phase).toBe('hand-complete')
     expect(state.events.at(-1)?.actorId).toBe('host')
     expect(roomChipBalance(state).balanced).toBe(true)
@@ -126,9 +168,11 @@ describe('session lifecycle', () => {
   })
 })
 
-
 describe('next-hand readiness', () => {
-  it.each([[2000, 2000], [2040, 1960]])('starts another hand after an all-in split with stacks %i/%i', (hostStack, guestStack) => {
+  it.each([
+    [2000, 2000],
+    [2040, 1960],
+  ])('starts another hand after an all-in split with stacks %i/%i', (hostStack, guestStack) => {
     let state = room()
     state.players[0].stack = state.players[0].buyIn = hostStack
     state.players[1].stack = state.players[1].buyIn = guestStack
@@ -139,8 +183,11 @@ describe('next-hand readiness', () => {
       state = applyCommand(state, actor, { type: 'all-in' })
       state = applyCommand(state, state.hand!.actorPlayerId!, { type: 'call' })
       state = applyCommand(state, 'host', { type: 'runout-complete' })
-      state = applyCommand(state, 'host', { type: 'award-pots', awards: state.hand!.pots.map((pot, potIndex) => ({ potIndex, winnerIds: pot.eligiblePlayerIds })) })
-      expect(state.players.map(p => p.stack)).toEqual([hostStack, guestStack])
+      state = applyCommand(state, 'host', {
+        type: 'award-pots',
+        awards: state.hand!.pots.map((pot, potIndex) => ({ potIndex, winnerIds: pot.eligiblePlayerIds })),
+      })
+      expect(state.players.map((p) => p.stack)).toEqual([hostStack, guestStack])
       expect(roomChipBalance(state).balanced).toBe(true)
       expect(nextHandStatus(state, 'host').canStart).toBe(true)
     }
@@ -153,7 +200,7 @@ describe('next-hand readiness', () => {
     state = applyCommand(state, 'host', { type: 'cards-dealt' })
     state = applyCommand(state, 'guest', { type: 'sit-out-next' })
     state = applyCommand(state, 'host', { type: 'fold' })
-    expect(state.players.every(p => p.stack > 0)).toBe(true)
+    expect(state.players.every((p) => p.stack > 0)).toBe(true)
     expect(nextHandStatus(state, 'host').canStart).toBe(false)
     expect(nextHandStatus(state, 'host').reason).toContain('Guest is sitting out')
     expect(nextHandStatus(state, 'guest').canReturn).toBe(true)
@@ -193,7 +240,7 @@ describe('forced all-in blinds', () => {
     expect(() => applyCommand(state, 'host', { type: 'raise', to: 20 })).toThrow(/Everyone else is all-in/)
     state = applyCommand(state, 'host', { type: 'call' })
     expect(state.phase).toBe('runout')
-    expect(state.hand?.pots.reduce((sum,p) => sum + p.amount, 0)).toBe(20)
+    expect(state.hand?.pots.reduce((sum, p) => sum + p.amount, 0)).toBe(20)
     expect(roomChipBalance(state).balanced).toBe(true)
   })
   it('refunds an unmatched big blind before running out a short small-blind all-in', () => {
@@ -203,7 +250,7 @@ describe('forced all-in blinds', () => {
     state = applyCommand(state, 'host', { type: 'cards-dealt' })
     expect(state.phase).toBe('runout')
     expect(state.players[1].stack).toBe(997)
-    expect(state.hand?.pots.reduce((sum,p) => sum + p.amount, 0)).toBe(6)
+    expect(state.hand?.pots.reduce((sum, p) => sum + p.amount, 0)).toBe(6)
     expect(roomChipBalance(state).balanced).toBe(true)
   })
 })

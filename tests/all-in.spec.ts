@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 declare global {
-  interface Window { pokerEvents: { pushes: number; sounds: number; stops: number; peak: number } }
+  interface Window {
+    pokerEvents: { pushes: number; sounds: number; stops: number; peak: number }
+  }
 }
 
 async function watchTable(page: Page) {
@@ -16,18 +18,23 @@ async function watchTable(page: Page) {
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       events.sounds++
-      for (const sample of this.buffer!.getChannelData(0)) events.peak = Math.max(events.peak, Math.abs(sample))
+      for (const sample of this.buffer!.getChannelData(0))
+        events.peak = Math.max(events.peak, Math.abs(sample))
       return start.apply(this, args)
     }
-    new MutationObserver(records => {
-      for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof Element && node.matches('.shove')) events.pushes++
-      }
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && node.matches('.shove')) events.pushes++
+        }
     }).observe(document, { childList: true, subtree: true })
   })
 }
 
-test('confirmed all-ins reach both phones, with local sound, mute, and no replay', async ({ browser, baseURL }) => {
+test('confirmed all-ins reach both phones, with local sound, mute, and no replay', async ({
+  browser,
+  baseURL,
+}) => {
   const host = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const guest = await browser.newPage({ viewport: { width: 360, height: 640 } })
   const events = (page: Page) => page.evaluate(() => window.pokerEvents)
@@ -51,7 +58,7 @@ test('confirmed all-ins reach both phones, with local sound, mute, and no replay
     await host.getByRole('button', { name: 'Start first hand' }).click()
     await host.getByRole('button', { name: 'Cards dealt' }).click()
     await host.getByText('Preflop', { exact: true }).waitFor({ state: 'attached' })
-    const [actor, caller] = await host.locator('.action--raise').count() ? [host, guest] : [guest, host]
+    const [actor, caller] = (await host.locator('.action--raise').count()) ? [host, guest] : [guest, host]
     for (const attempt of [1, 2]) {
       await actor.locator('.action--raise').click()
       await actor.locator('.quick-bets').getByText('All-in').click()

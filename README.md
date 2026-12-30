@@ -52,19 +52,19 @@ Each room has one authoritative Durable Object, shared by all its players. Rooms
 
 ### Code map
 
-| Location | Responsibility |
-| --- | --- |
-| `src/App.tsx` | Home, room, table, betting controls, and sheets |
-| `src/session-panels.tsx` | Session management, ledger, and results |
-| `src/use-room-connection.ts` | Snapshot loading, WebSocket lifecycle, persisted pending command, retries |
-| `src/use-turn-alert.ts` | Optional foreground sound and vibration |
-| `src/main.tsx` | React startup and deferred service-worker updates |
-| `src/styles.css`, `src/redesign.css` | Base styles and layered responsive design |
-| `shared/types.ts` | Room, player, hand, command, and message contracts |
-| `shared/protocol.ts` | Runtime Zod validation of client requests |
-| `engine/game.ts` | Command authorization, poker rules, pots, chip accounting, session lifecycle |
-| `worker/index.ts` | HTTP routing, sessions, room serialization, persistence, broadcasts, undo snapshots |
-| `wrangler.jsonc` | Asset routes, Worker entry point, SQLite Durable Object binding and migration |
+| Location                             | Responsibility                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `src/App.tsx`                        | Home, room, table, betting controls, and sheets                                     |
+| `src/session-panels.tsx`             | Session management, ledger, and results                                             |
+| `src/use-room-connection.ts`         | Snapshot loading, WebSocket lifecycle, persisted pending command, retries           |
+| `src/use-turn-alert.ts`              | Optional foreground sound and vibration                                             |
+| `src/main.tsx`                       | React startup and deferred service-worker updates                                   |
+| `src/styles.css`, `src/redesign.css` | Base styles and layered responsive design                                           |
+| `shared/types.ts`                    | Room, player, hand, command, and message contracts                                  |
+| `shared/protocol.ts`                 | Runtime Zod validation of client requests                                           |
+| `engine/game.ts`                     | Command authorization, poker rules, pots, chip accounting, session lifecycle        |
+| `worker/index.ts`                    | HTTP routing, sessions, room serialization, persistence, broadcasts, undo snapshots |
+| `wrangler.jsonc`                     | Asset routes, Worker entry point, SQLite Durable Object binding and migration       |
 
 ### API and session identity
 
@@ -154,7 +154,6 @@ The Cloudflare configuration is in `wrangler.jsonc`. The first deployment create
 ## Product reference
 
 See [PRODUCT_SPEC.md](./PRODUCT_SPEC.md) for the complete gameplay, UX, and acceptance requirements.
-
 
 ## Session release checks
 

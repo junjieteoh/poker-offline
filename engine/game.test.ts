@@ -14,7 +14,12 @@ const settings: RoomSettings = {
 }
 
 function room(playerCount = 2, overrides: Partial<RoomSettings> = {}) {
-  let state = createRoomState({ code: 'ABC234', hostId: 'host', hostName: 'Host', settings: { ...settings, ...overrides } })
+  let state = createRoomState({
+    code: 'ABC234',
+    hostId: 'host',
+    hostName: 'Host',
+    settings: { ...settings, ...overrides },
+  })
   for (let index = 1; index < playerCount; index += 1) {
     const id = `p${index}`
     state = addGuest(state, id, `Player ${index}`)
@@ -136,7 +141,10 @@ describe('poker game engine', () => {
     }
     expect(state.phase).toBe('showdown')
     expect(state.hand?.pots[0].amount).toBe(33)
-    state = applyCommand(state, 'host', { type: 'award-pots', awards: [{ potIndex: 0, winnerIds: ['host', 'p1'] }] })
+    state = applyCommand(state, 'host', {
+      type: 'award-pots',
+      awards: [{ potIndex: 0, winnerIds: ['host', 'p1'] }],
+    })
     expect(state.players.find((player) => player.id === 'host')?.stack).toBe(1005)
     expect(state.players.find((player) => player.id === 'p1')?.stack).toBe(1006)
     expect(roomChipBalance(state).balanced).toBe(true)
@@ -145,23 +153,28 @@ describe('poker game engine', () => {
 
 describe('pot construction properties', () => {
   it('conserves every committed chip and excludes folded players', () => {
-    fc.assert(fc.property(
-      fc.array(fc.integer({ min: 1, max: 5000 }), { minLength: 2, maxLength: 10 }),
-      fc.array(fc.boolean(), { minLength: 2, maxLength: 10 }),
-      (rawContributions, rawFolded) => {
-        const max = Math.max(...rawContributions)
-        const contributions = [max, ...rawContributions.slice(1)]
-        const ids = contributions.map((_, index) => `p${index}`)
-        const folded = ids.slice(1).filter((_, index) => rawFolded[index + 1] ?? false)
-        const hand = {
-          totalContributions: Object.fromEntries(ids.map((id, index) => [id, contributions[index]])),
-          foldedPlayerIds: folded,
-        } as HandState
-        const pots = buildPots(hand)
-        expect(pots.reduce((sum, pot) => sum + pot.amount, 0)).toBe(contributions.reduce((sum, value) => sum + value, 0))
-        expect(pots.every((pot) => pot.eligiblePlayerIds.every((id) => !folded.includes(id)))).toBe(true)
-      },
-    ), { numRuns: 1000 })
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 5000 }), { minLength: 2, maxLength: 10 }),
+        fc.array(fc.boolean(), { minLength: 2, maxLength: 10 }),
+        (rawContributions, rawFolded) => {
+          const max = Math.max(...rawContributions)
+          const contributions = [max, ...rawContributions.slice(1)]
+          const ids = contributions.map((_, index) => `p${index}`)
+          const folded = ids.slice(1).filter((_, index) => rawFolded[index + 1] ?? false)
+          const hand = {
+            totalContributions: Object.fromEntries(ids.map((id, index) => [id, contributions[index]])),
+            foldedPlayerIds: folded,
+          } as HandState
+          const pots = buildPots(hand)
+          expect(pots.reduce((sum, pot) => sum + pot.amount, 0)).toBe(
+            contributions.reduce((sum, value) => sum + value, 0),
+          )
+          expect(pots.every((pot) => pot.eligiblePlayerIds.every((id) => !folded.includes(id)))).toBe(true)
+        },
+      ),
+      { numRuns: 1000 },
+    )
   })
 
   it('keeps one pot when the small blind folds and nobody is all-in', () => {

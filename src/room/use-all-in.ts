@@ -8,13 +8,24 @@ const preference = 'poker-offline:chip-sound'
 // in the same update. Undo, hydration and repeat snapshots are silent.
 export function newShove(before: RoomState | null, after: RoomState | null) {
   const hand = after?.hand
-  if (!before?.hand || !after || !hand || before.hand.id !== hand.id || after.sequence !== before.sequence + 1) return
-  return hand.actions.slice(before.hand.actions.length).find(action => action.type === 'all-in')
+  if (
+    !before?.hand ||
+    !after ||
+    !hand ||
+    before.hand.id !== hand.id ||
+    after.sequence !== before.sequence + 1
+  )
+    return
+  return hand.actions.slice(before.hand.actions.length).find((action) => action.type === 'all-in')
 }
 
 export function useAllIn(state: RoomState | null, connected: boolean, playerId: string) {
   const [enabled, setEnabled] = useState(() => {
-    try { return localStorage.getItem(preference) !== 'off' } catch { return true }
+    try {
+      return localStorage.getItem(preference) !== 'off'
+    } catch {
+      return true
+    }
   })
   const [shove, setShove] = useState<HandAction>()
   const previous = useRef<RoomState | null>(null)
@@ -24,7 +35,11 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
   const toggle = () => {
     if (enabled) playing.current?.source.stop()
     setEnabled(!enabled)
-    try { localStorage.setItem(preference, enabled ? 'off' : 'on') } catch { /* tab only */ }
+    try {
+      localStorage.setItem(preference, enabled ? 'off' : 'on')
+    } catch {
+      /* tab only */
+    }
   }
   // Unlock on the tap. Wait for server confirmation before making noise.
   const prepare = () => {
@@ -39,7 +54,9 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
         buffer.getChannelData(0).set(samples)
         clip.current = buffer
       }
-    } catch { /* audio is optional */ }
+    } catch {
+      /* audio is optional */
+    }
   }
   useEffect(() => {
     const current = connected ? state : null
@@ -47,7 +64,7 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
     previous.current = current
     // Stop an unplayed or ongoing sound on undo, disconnect or hand change.
     const sound = playing.current
-    if (sound && !current?.hand?.actions.some(item => item.id === sound.id)) {
+    if (sound && !current?.hand?.actions.some((item) => item.id === sound.id)) {
       sound.source.stop()
       playing.current = null
     }
@@ -61,7 +78,9 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
         source.connect(context.destination)
         source.start()
         playing.current = { id: action.id, source }
-      } catch { /* a device interruption must not interfere with betting */ }
+      } catch {
+        /* a device interruption must not interfere with betting */
+      }
     }
   }, [connected, state, playerId, enabled])
   useEffect(() => {
@@ -70,12 +89,19 @@ export function useAllIn(state: RoomState | null, connected: boolean, playerId: 
     return () => window.clearTimeout(timer)
   }, [shove])
   useEffect(() => {
-    const silence = () => { if (document.hidden) playing.current?.source.stop() }
+    const silence = () => {
+      if (document.hidden) playing.current?.source.stop()
+    }
     document.addEventListener('visibilitychange', silence)
     return () => {
       document.removeEventListener('visibilitychange', silence)
       void audio.current?.close()
     }
   }, [])
-  return { enabled, toggle, prepare, shove: connected && state?.hand?.actions.some(a => a.id === shove?.id) ? shove : undefined }
+  return {
+    enabled,
+    toggle,
+    prepare,
+    shove: connected && state?.hand?.actions.some((a) => a.id === shove?.id) ? shove : undefined,
+  }
 }

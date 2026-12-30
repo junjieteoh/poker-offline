@@ -12,8 +12,17 @@ export default defineConfig({
     fs: {
       // Keep Vite's default exclusions and protect local Worker state and test traces.
       deny: [
-        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
-        '.dev.vars', '.dev.vars.*', '**/.wrangler/**', '**/test-results/**', '**/playwright-report/**',
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '.dev.vars',
+        '.dev.vars.*',
+        '**/.wrangler/**',
+        '**/test-results/**',
+        '**/playwright-report/**',
       ],
     },
   },

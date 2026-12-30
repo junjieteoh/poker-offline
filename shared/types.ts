@@ -52,7 +52,8 @@ export interface Pot {
 export interface HandAction {
   id: string
   playerId: string
-  type: 'small-blind' | 'big-blind' | 'ante' | 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'all-in' | 'refund'
+  type:
+    'small-blind' | 'big-blind' | 'ante' | 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'all-in' | 'refund'
   amount: number
   toAmount?: number
   street: Street
