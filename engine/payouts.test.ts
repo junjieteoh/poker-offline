@@ -108,7 +108,7 @@ function playHand(seed: number) {
         participantIds.map((id) => [id, stacks.get(id)! + winnings.get(id)!]),
       )
 
-      const eligibleGroups = pots.map((pot) => [...pot.eligiblePlayerIds].sort().join())
+      const eligibleGroups = pots.map((pot) => [...pot.eligiblePlayerIds].toSorted().join())
       expect(new Set(eligibleGroups).size, `seed ${seed}: two pots for the same players`).toBe(pots.length)
 
       command = {

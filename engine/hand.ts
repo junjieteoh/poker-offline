@@ -20,7 +20,7 @@ export function startNewHand(state: RoomState, actorId: string) {
 
   let dealer: Player
   if (next.dealerSeat === null) {
-    dealer = [...active].sort((a, b) => a.seat! - b.seat!)[Math.floor(Math.random() * active.length)]
+    dealer = [...active].toSorted((a, b) => a.seat! - b.seat!)[Math.floor(Math.random() * active.length)]
   } else {
     dealer = nextPlayerClockwise(active, next.dealerSeat)
   }
@@ -307,7 +307,7 @@ function describe(name: string, { type, amount, toAmount = amount }: HandAction)
 
 function nextNeedingAction(state: RoomState, afterPlayerId: string) {
   const hand = state.hand!
-  const ordered = hand.participantIds.map((id) => getPlayer(state, id)).sort((a, b) => a.seat! - b.seat!)
+  const ordered = hand.participantIds.map((id) => getPlayer(state, id)).toSorted((a, b) => a.seat! - b.seat!)
   const after = getPlayer(state, afterPlayerId)
   const candidates = ordered.filter((player) => needsAction(hand, player.id))
   if (candidates.length === 0) return null
@@ -331,7 +331,7 @@ function bettingRoundComplete(state: RoomState) {
 
 function reconcileUncalled(state: RoomState) {
   const hand = state.hand!
-  const entries = Object.entries(hand.totalContributions).sort((a, b) => b[1] - a[1])
+  const entries = Object.entries(hand.totalContributions).toSorted((a, b) => b[1] - a[1])
   if (entries.length < 2 || entries[0][1] === entries[1][1]) return
   const [playerId, highest] = entries[0]
   const refund = highest - entries[1][1]
@@ -432,7 +432,7 @@ function actionablePlayers(state: RoomState) {
 }
 
 function nextPlayerClockwise(players: Player[], fromSeat: number) {
-  const sorted = [...players].sort((a, b) => a.seat! - b.seat!)
+  const sorted = [...players].toSorted((a, b) => a.seat! - b.seat!)
   return sorted.find((player) => player.seat! > fromSeat) ?? sorted[0]
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { motion } from 'motion/react'
 
@@ -19,8 +19,7 @@ export function Sheet({
 }) {
   const backdropRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLElement>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  const close = useEffectEvent(onClose)
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     const oldOverflow = document.body.style.overflow
@@ -38,7 +37,7 @@ export function Sheet({
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeRef.current()
+        close()
         return
       }
       if (event.key !== 'Tab' || !dialog) return

@@ -73,7 +73,7 @@ export function LedgerSheet({ state, onClose }: { state: RoomState; onClose: () 
         </>
       ) : (
         <div className="event-log">
-          {[...state.events].reverse().map((event) => (
+          {state.events.toReversed().map((event) => (
             <div key={event.id}>
               <span>{new Date(event.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               <p>{event.message}</p>

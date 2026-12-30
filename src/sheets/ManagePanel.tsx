@@ -11,7 +11,7 @@ const TASKS = { seats: 'My seat', host: 'Host', correction: 'Corrections' }
 type Task = keyof typeof TASKS
 
 export function ManagePanel({ state, me, pending, send }: Props) {
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)

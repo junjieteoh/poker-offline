@@ -14,7 +14,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { legalActions } from '../../engine/hand'
 import { formatChips } from '../../shared/format'
-import type { RoomSession, RoomState } from '../../shared/types'
+import type { RoomPhase, RoomSession } from '../../shared/types'
 import { Brand } from '../components/Brand'
 import { Sheet } from '../components/Sheet'
 import { ControlDock } from './ControlDock'
@@ -33,6 +33,8 @@ import { ShareSheet } from '../sheets/ShareSheet'
 import { ShowdownSheet } from '../sheets/ShowdownSheet'
 
 type SheetName = 'share' | 'ledger' | 'menu' | 'raise' | 'showdown' | 'rebuy' | 'manage' | 'results'
+
+const isOver = (phase?: RoomPhase) => phase === 'reviewing' || phase === 'closed'
 
 export function LiveRoom({
   session,
@@ -55,14 +57,13 @@ export function LiveRoom({
   const pending = awaitingAck || connection !== 'connected'
   const turnAlert = useTurnAlert(state, session.playerId)
   const chips = useAllIn(state, connection === 'connected', session.playerId)
-  const undoIsOpen = useUndoWindow(state?.undo)
+  const undoIsOpen = useUndoWindow(state?.undo?.expiresAt)
   const [sheet, setSheet] = useState<SheetName | null>(null)
   useWakeLock()
 
-  const nightIsOver = state?.phase === 'reviewing' || state?.phase === 'closed'
   useEffect(() => {
-    if (nightIsOver) setSheet('results')
-  }, [nightIsOver, state?.phase])
+    if (isOver(state?.phase)) setSheet('results')
+  }, [state?.phase])
 
   if (!state) return <LoadingRoom code={session.roomCode} connection={connection} />
   const me = state.players.find((player) => player.id === session.playerId)
@@ -171,7 +172,7 @@ export function LiveRoom({
           <Clock3 size={18} />
           <span>History</span>
         </button>
-        <button disabled={me.seat === null || nightIsOver} onClick={() => setSheet('rebuy')}>
+        <button disabled={me.seat === null || isOver(state.phase)} onClick={() => setSheet('rebuy')}>
           <Plus size={18} />
           <span>Add chips</span>
         </button>
@@ -239,15 +240,15 @@ export function LiveRoom({
   )
 }
 
-/** True while a bet can still be undone. The timer redraws the screen when that time is over. */
-function useUndoWindow(undo: RoomState['undo'] | undefined) {
-  const [, redraw] = useState(0)
+/** True until the time to undo a bet runs out. */
+function useUndoWindow(expiresAt = 0) {
+  const [expired, setExpired] = useState(0)
   useEffect(() => {
-    if (!undo) return
-    const timer = setTimeout(() => redraw((count) => count + 1), undo.expiresAt - Date.now() + 30)
+    if (!expiresAt) return
+    const timer = setTimeout(() => setExpired(expiresAt), expiresAt - Date.now())
     return () => clearTimeout(timer)
-  }, [undo])
-  return Boolean(undo && undo.expiresAt > Date.now())
+  }, [expiresAt])
+  return expiresAt !== expired
 }
 
 function LoadingRoom({ code, connection }: { code: string; connection: ConnectionState }) {

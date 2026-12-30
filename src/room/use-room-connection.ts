@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ClientCommandMessage, GameCommand } from '../../shared/protocol'
 import type { RoomSession, RoomState, ServerMessage } from '../../shared/types'
 
@@ -15,8 +15,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
   const stateRef = useRef<RoomState | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
   const pendingRef = useRef<ClientCommandMessage | null>(null)
-  const invalidRef = useRef(onInvalidSession)
-  invalidRef.current = onInvalidSession
+  const invalidate = useEffectEvent(onInvalidSession)
   const key = `poker-offline:outbox:${session.roomCode}:${session.playerId}`
 
   const clearPending = useCallback(() => {
@@ -76,7 +75,7 @@ export function useRoomConnection(session: RoomSession, onInvalidSession: () => 
         if (disposed) return
         if (response.status === 401 || response.status === 404 || response.status === 410) {
           clearPending()
-          invalidRef.current()
+          invalidate()
           return
         }
         if (!response.ok) throw new Error('The table is temporarily unavailable. Reconnecting…')

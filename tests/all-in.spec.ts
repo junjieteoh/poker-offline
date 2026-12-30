@@ -31,13 +31,14 @@ async function watchTable(page: Page) {
   })
 }
 
+const events = (page: Page) => page.evaluate(() => window.pokerEvents)
+
 test('confirmed all-ins reach both phones, with local sound, mute, and no replay', async ({
   browser,
   baseURL,
 }) => {
   const host = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const guest = await browser.newPage({ viewport: { width: 360, height: 640 } })
-  const events = (page: Page) => page.evaluate(() => window.pokerEvents)
   try {
     await Promise.all([watchTable(host), watchTable(guest)])
     await host.goto(baseURL!)
@@ -51,7 +52,7 @@ test('confirmed all-ins reach both phones, with local sound, mute, and no replay
     for (const page of [host, guest]) {
       const storedKeys = await page.evaluate(() => {
         const key = 'poker-offline:session:' + location.pathname.split('/').pop()
-        return Object.keys(JSON.parse(localStorage.getItem(key)!)).sort()
+        return Object.keys(JSON.parse(localStorage.getItem(key)!)).toSorted()
       })
       expect(storedKeys).toEqual(['playerId', 'roomCode', 'token'])
     }

@@ -241,8 +241,9 @@ it('opens a room that an earlier version saved', async () => {
   expect(await phone.send({ type: 'cards-dealt' })).toMatchObject({ type: 'snapshot' })
 })
 
+const create = (init: RequestInit) => visitor()('/api/rooms', init)
+
 it('explains what is wrong with a request without showing internals', async () => {
-  const create = (init: RequestInit) => visitor()('/api/rooms', init)
   expect((await create({ ...post('{}'), headers: { origin: 'https://evil.example' } })).status).toBe(403)
   expect((await create(post(JSON.stringify(SETUP), 'application/jsonp'))).status).toBe(415)
   expect((await create(post(' '.repeat(MAX_REQUEST_BYTES + 1)))).status).toBe(413)

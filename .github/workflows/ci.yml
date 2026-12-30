@@ -7,14 +7,13 @@ on:
 
 permissions:
   contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      POKER_SMOKE_URL: http://127.0.0.1:5176
       WRANGLER_SEND_METRICS: 'false'
-      WRANGLER_LOG_PATH: /tmp/wrangler-ci.log
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,22 +24,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run format:check
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Start isolated local server
-        run: |
-          npm run dev -- --port 5176 > /tmp/poker-dev.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fsS "$POKER_SMOKE_URL" > /dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat /tmp/poker-dev.log
-          exit 1
-      - run: npm run smoke
-      - run: npm run smoke:session
-      - run: npm run smoke:hardening
-      - run: npm run test:browser
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
