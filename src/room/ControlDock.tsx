@@ -118,7 +118,7 @@ function dealerTask({
     case 'preparing':
       return {
         label: 'Cards dealt',
-        hint: `Deal to ${hand!.participantIds.length} active players`,
+        hint: `Deal to ${hand.participantIds.length} active players`,
         command: { type: 'cards-dealt' },
       }
     case 'await-flop':
@@ -148,8 +148,10 @@ function dealerTask({
     case 'showdown':
       return {
         label: 'Choose winners',
-        hint: `${hand!.pots.length} pot${hand!.pots.length === 1 ? '' : 's'} to award`,
+        hint: `${hand.pots.length} pot${hand.pots.length === 1 ? '' : 's'} to award`,
       }
+    default:
+      return undefined
   }
 }
 

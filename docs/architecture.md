@@ -47,7 +47,7 @@ Every update carries the whole state instead of a list of changes. A table has a
 
 ## The engine
 
-`engine/` holds the poker rules. `applyCommand(state, actorId, command)` returns a new state, or throws a `GameError` with a message for the player. `play` in `engine/undo.ts` adds undo and the check that the chips still add up. Nothing in `engine/` uses the network or storage. The server uses it to decide what happens, and the app uses it to show which actions are legal.
+`engine/` holds the poker rules. `applyCommand(state, actorId, command)` returns a new state, or throws a `GameError` with a message for the player. Each command is one entry in a table of rules: who may give it, in which phases, and what it does. `play` in `engine/undo.ts` adds undo and the check that the chips still add up. Nothing in `engine/` uses the network or storage. The server uses it to decide what happens, and the app uses it to show which actions are legal.
 
 Pots come from what each player has put in. The code sorts the players who are still in the hand by that amount, and each distinct amount closes one pot. Chips from folded players fill the pots they reach but never create a new one.
 

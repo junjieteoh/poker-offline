@@ -26,7 +26,7 @@ export function ResultsPanel({ state, me, pending, send }: Props) {
         `${p.name}: in ${formatChips(p.buyIn)}, out ${formatChips(p.cashOut + p.stack)}, net ${formatNet(netChips(p))}`,
     ),
     'All amounts are virtual chips.',
-    state.events.findLast((e) => e.type === 'session-closed')?.message,
+    closed && state.events.at(-1)?.message,
   ]
     .filter(Boolean)
     .join('\n')

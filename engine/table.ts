@@ -1,64 +1,59 @@
-import type { Player, RoomEvent, RoomState } from '../shared/types'
+import type { GameCommand } from '../shared/protocol'
+import type { Player, RoomPhase, RoomState } from '../shared/types'
 
 export class GameError extends Error {}
 
-export const positiveInteger = (value: number, label: string) => {
-  if (!Number.isSafeInteger(value) || value <= 0)
-    throw new GameError(`${label} must be a positive whole number.`)
+/** Undo needs the previous table, so `play` in undo.ts handles it. */
+export type TableCommand = Exclude<GameCommand, { type: 'undo-last-action' | 'host-rewind' }>
+export type CommandOf<T extends TableCommand['type']> = Extract<TableCommand, { type: T }>
+
+/** Who may give a command, when, and what it does. `run` changes the table and says what happened. */
+export interface Rule<C> {
+  by?: 'host' | 'dealer'
+  during: readonly RoomPhase[]
+  otherwise?: string
+  run: (state: RoomState, actor: Player, command: C) => string
 }
+export type Rules = { [T in TableCommand['type']]: Rule<CommandOf<T>> }
 
 export function getPlayer(state: RoomState, playerId: string) {
-  const player = state.players.find((candidate) => candidate.id === playerId)
+  const player = state.players.find(({ id }) => id === playerId)
   if (!player) throw new GameError('Player was not found.')
   return player
 }
+
+export function handOf({ hand }: RoomState) {
+  if (!hand) throw new GameError('No hand is being played.')
+  return hand
+}
+
+export const isHostOrDealer = ({ hostPlayerId, hand }: RoomState, playerId: string) =>
+  playerId === hostPlayerId || playerId === hand?.dealerPlayerId
 
 export function requireHost(state: RoomState, actorId: string) {
   if (state.hostPlayerId !== actorId) throw new GameError('Only the host can do that.')
 }
 
-export function isHostOrDealer(state: RoomState, actorId: string) {
-  return actorId === state.hostPlayerId || actorId === state.hand?.dealerPlayerId
-}
-
-export function requireHostOrDealer(state: RoomState, actorId: string) {
-  if (!isHostOrDealer(state, actorId)) throw new GameError('Only the dealer or host can do that.')
-}
-
 export function requireReason(reason: string) {
-  if (reason.trim().length < 8 || reason.length > 200)
-    throw new GameError('Explain the correction in 8–200 characters.')
+  if (reason.trim().length < 8) throw new GameError('Explain the correction in 8–200 characters.')
 }
 
-export function tableIsBetweenHands(state: RoomState) {
-  return state.phase === 'waiting' || state.phase === 'hand-complete'
+export const BETWEEN_HANDS: readonly RoomPhase[] = ['waiting', 'hand-complete']
+export const tableIsBetweenHands = ({ phase }: RoomState) => BETWEEN_HANDS.includes(phase)
+
+export function record(state: RoomState, actorId: string, type: string, message: string): RoomState {
+  const sequence = state.sequence + 1
+  const event = { id: crypto.randomUUID(), sequence, type, actorId, message, at: Date.now() }
+  return { ...state, sequence, events: [...state.events.slice(-99), event] }
 }
 
-export function record(state: RoomState, actorId: string | null, type: string, message: string): RoomState {
-  state.sequence += 1
-  const event: RoomEvent = {
-    id: crypto.randomUUID(),
-    sequence: state.sequence,
-    type,
-    actorId,
-    message,
-    at: Date.now(),
-    handNumber: state.hand?.number ?? null,
-  }
-  state.events = [...state.events.slice(-99), event]
-  return state
-}
+const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + amount, 0)
 
-export function roomChipBalance(state: RoomState) {
-  const totalIn = state.players.reduce((sum, player) => sum + player.buyIn, 0)
-  const stacks = state.players.reduce((sum, player) => sum + player.stack, 0)
-  const cashOuts = state.players.reduce((sum, player) => sum + player.cashOut, 0)
-  const effectivePhase = state.phase === 'paused' ? state.phaseBeforePause : state.phase
-  const livePot =
-    ['hand-complete', 'reviewing', 'closed'].includes(effectivePhase ?? '') || !state.hand
-      ? 0
-      : Object.values(state.hand.totalContributions).reduce((a, b) => a + b, 0)
-  return { totalIn, stacks, cashOuts, livePot, balanced: totalIn === stacks + cashOuts + livePot }
+export function roomChipBalance({ players, hand }: RoomState) {
+  const totalIn = sum(players.map((player) => player.buyIn))
+  const held = sum(players.map((player) => player.stack + player.cashOut))
+  const livePot = hand?.resultSummary === null ? sum(Object.values(hand.totalContributions)) : 0
+  return { totalIn, livePot, balanced: totalIn === held + livePot }
 }
 
 export function requireChipsAddUp(state: RoomState) {

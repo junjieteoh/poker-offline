@@ -17,7 +17,36 @@
       {
         "ignoreRestSiblings": true
       }
-    ]
+    ],
+    "typescript/no-explicit-any": "error",
+    "import/no-cycle": "error",
+    "max-depth": ["error", 3],
+    "max-params": ["error", 4]
   },
-  "ignorePatterns": ["dist", "worker-configuration.d.ts"]
+  "ignorePatterns": ["dist", "worker-configuration.d.ts"],
+  "overrides": [
+    {
+      "files": ["engine/**", "shared/**"],
+      "excludeFiles": ["**/*.test.ts"],
+      "rules": {
+        "complexity": ["error", 10],
+        "max-lines-per-function": [
+          "error",
+          {
+            "max": 60,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
+        "no-nested-ternary": "error",
+        "typescript/no-non-null-assertion": "error",
+        "typescript/consistent-type-assertions": [
+          "error",
+          {
+            "assertionStyle": "never"
+          }
+        ]
+      }
+    }
+  ]
 }

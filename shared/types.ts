@@ -1,21 +1,22 @@
-export type Street = 'preflop' | 'flop' | 'turn' | 'river'
+export const STREETS = ['preflop', 'flop', 'turn', 'river'] as const
+export type Street = (typeof STREETS)[number]
 
-export type RoomPhase =
-  | 'waiting'
-  | 'preparing'
-  | 'preflop'
-  | 'await-flop'
-  | 'flop'
-  | 'await-turn'
-  | 'turn'
-  | 'await-river'
-  | 'river'
-  | 'runout'
-  | 'showdown'
-  | 'hand-complete'
-  | 'paused'
-  | 'reviewing'
-  | 'closed'
+/** The phases that always have a hand. */
+export type HandPhase =
+  'preparing' | Street | 'await-flop' | 'await-turn' | 'await-river' | 'runout' | 'showdown' | 'hand-complete'
+
+/** Each phase carries exactly what it needs, so checking the phase is enough to use its data. */
+type Stage =
+  | { phase: 'waiting'; hand: null; phaseBeforePause: null; review: null }
+  | { phase: HandPhase; hand: HandState; phaseBeforePause: null; review: null }
+  | { phase: 'paused'; hand: HandState | null; phaseBeforePause: 'waiting' | HandPhase; review: null }
+  | { phase: 'reviewing' | 'closed'; hand: HandState | null; phaseBeforePause: null; review: Review }
+
+export type RoomPhase = Stage['phase']
+
+interface Review {
+  confirmedPlayerIds: string[]
+}
 
 export interface RoomSettings {
   smallBlind: number
@@ -53,9 +54,7 @@ export interface HandAction {
   playerId: string
   type: 'small-blind' | 'big-blind' | 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'all-in' | 'refund'
   amount: number
-  toAmount?: number
   street: Street
-  at: number
 }
 
 export interface HandState {
@@ -87,27 +86,20 @@ export interface RoomEvent {
   actorId: string | null
   message: string
   at: number
-  handNumber: number | null
 }
 
-export interface RoomState {
+export type RoomState = Stage & {
   code: string
   sequence: number
-  createdAt: number
-  phase: RoomPhase
-  phaseBeforePause: RoomPhase | null
   settings: RoomSettings
   hostPlayerId: string
   dealerSeat: number | null
   players: Player[]
-  hand: HandState | null
   events: RoomEvent[]
   undo: { playerId: string; expiresAt: number } | null
-  correction: { label: string; afterSequence: number } | null
-  review: { confirmedPlayerIds: string[]; startedAt: number } | null
+  correction: { label: string } | null
   joinsLocked: boolean
   expiresAt?: number
-  closedAt?: number
 }
 
 export type ServerMessage =

@@ -1,198 +1,167 @@
 import { formatChips } from '../shared/format'
-import type { GameCommand } from '../shared/protocol'
-import type { RoomState } from '../shared/types'
+import { STREETS, type Player, type RoomPhase, type RoomState } from '../shared/types'
 import { act } from './hand'
-import { applyQueuedChanges } from './seats'
+import { applyQueuedChanges, PLAYING } from './seats'
 import {
+  BETWEEN_HANDS,
   GameError,
   getPlayer,
-  positiveInteger,
-  record,
-  requireHost,
   requireReason,
   roomChipBalance,
-  tableIsBetweenHands,
+  type CommandOf,
+  type Rules,
 } from './table'
 
-export function setRoomLock(state: RoomState, actorId: string, locked: boolean) {
-  requireHost(state, actorId)
-  const next = structuredClone(state)
-  next.joinsLocked = locked
-  return record(
-    next,
-    actorId,
-    'room-access',
-    locked ? 'Joining locked. Existing players can still reconnect.' : 'Joining reopened by the host.',
-  )
+const UNTIL_CLOSED: readonly RoomPhase[] = [...PLAYING, 'paused', 'reviewing']
+
+function setHost(state: RoomState, host: Player) {
+  state.hostPlayerId = host.id
+  for (const player of state.players) player.isHost = player === host
 }
 
-export function pause(state: RoomState, actorId: string) {
-  requireHost(state, actorId)
-  const next = structuredClone(state)
-  next.phaseBeforePause = next.phase
-  next.phase = 'paused'
-  return record(next, actorId, 'paused', 'The host paused the table.')
-}
-
-export function resume(state: RoomState, actorId: string) {
-  requireHost(state, actorId)
-  if (state.phase !== 'paused' || !state.phaseBeforePause) throw new GameError('The table is not paused.')
-  const resumePhase = state.phaseBeforePause
-  const next = structuredClone(state)
-  next.phase = resumePhase
-  next.phaseBeforePause = null
-  return record(next, actorId, 'resumed', 'The host resumed the table.')
-}
-
-export function transferHost(state: RoomState, actorId: string, playerId: string) {
-  requireHost(state, actorId)
-  const target = getPlayer(state, playerId)
-  if (target.id === actorId || !target.connected || target.seat === null)
-    throw new GameError('Choose another connected, seated player.')
-  const next = structuredClone(state)
-  for (const player of next.players) player.isHost = player.id === playerId
-  next.hostPlayerId = playerId
-  return record(
-    next,
-    actorId,
-    'host-transferred',
-    `${getPlayer(state, actorId).name} made ${target.name} the host.`,
-  )
-}
-
-export function claimHost(state: RoomState, actorId: string) {
-  const host = getPlayer(state, state.hostPlayerId)
-  if (host.connected || !host.disconnectedAt || Date.now() - host.disconnectedAt < 60000)
-    throw new GameError('Host recovery is available after the host has been disconnected for one minute.')
-  const actor = getPlayer(state, actorId)
-  if (actor.seat === null || !actor.connected)
-    throw new GameError('Only a connected, seated player can recover the table.')
-  const next = structuredClone(state)
-  for (const player of next.players) player.isHost = player.id === actorId
-  next.hostPlayerId = actorId
-  return record(next, actorId, 'host-recovered', `${actor.name} became host after ${host.name} disconnected.`)
-}
-
-export function hostFold(state: RoomState, actorId: string, playerId: string, reason: string) {
-  requireHost(state, actorId)
+function correctChips(state: RoomState, _: Player, command: CommandOf<'correct-chips'>) {
+  const { fromPlayerId, toPlayerId, amount, reason } = command
   requireReason(reason)
-  const player = getPlayer(state, playerId)
-  if (player.connected || state.hand?.actorPlayerId !== playerId)
-    throw new GameError('Only a disconnected player whose turn it is can be folded by the host.')
-  const next = act(state, playerId, 'fold')
-  next.events.pop()
-  next.sequence -= 1
-  return record(
-    next,
-    actorId,
-    'host-fold',
-    `${getPlayer(state, actorId).name} recorded a fold for ${player.name}: ${reason.trim()}${next.hand?.resultSummary ? ` ${next.hand.resultSummary}` : ''}`,
-  )
-}
-
-export function correctChips(
-  state: RoomState,
-  actorId: string,
-  command: Extract<GameCommand, { type: 'correct-chips' }>,
-) {
-  requireHost(state, actorId)
-  requireReason(command.reason)
-  if (!tableIsBetweenHands(state) && state.phase !== 'reviewing')
-    throw new GameError('Chip corrections are available between hands or during final review.')
-  positiveInteger(command.amount, 'Correction')
-  if (command.fromPlayerId === command.toPlayerId) throw new GameError('Choose two different players.')
-  const next = structuredClone(state)
-  const from = getPlayer(next, command.fromPlayerId)
-  const to = getPlayer(next, command.toPlayerId)
-  if (from.seat === null || to.seat === null || from.stack < command.amount)
+  if (fromPlayerId === toPlayerId) throw new GameError('Choose two different players.')
+  const from = getPlayer(state, fromPlayerId)
+  const to = getPlayer(state, toPlayerId)
+  if (from.seat === null || to.seat === null || from.stack < amount)
     throw new GameError('Choose seated players and an amount within the source stack.')
-  from.stack -= command.amount
-  to.stack += command.amount
-  if (next.review) next.review.confirmedPlayerIds = []
-  return record(
-    next,
-    actorId,
-    'chips-corrected',
-    `Host moved ${formatChips(command.amount)} from ${from.name} to ${to.name}: ${command.reason.trim()}`,
-  )
+  from.stack -= amount
+  to.stack += amount
+  if (state.review) state.review.confirmedPlayerIds = []
+  return `Host moved ${formatChips(amount)} from ${from.name} to ${to.name}: ${reason.trim()}`
 }
 
-export function beginReview(state: RoomState, actorId: string) {
-  requireHost(state, actorId)
-  if (!tableIsBetweenHands(state)) throw new GameError('Finish the current hand before reviewing results.')
-  if (state.players.some((player) => player.pendingRebuy))
-    throw new GameError('Approve or decline pending rebuys first.')
-  const next = structuredClone(state)
-  applyQueuedChanges(next)
-  if (!roomChipBalance(next).balanced)
-    throw new GameError('Chip totals must balance before ending the session.')
-  next.phase = 'reviewing'
-  next.review = { confirmedPlayerIds: [], startedAt: Date.now() }
-  return record(
-    next,
-    actorId,
-    'review-started',
-    'Host opened final results for everyone to review. Play is on hold.',
+function endSession(state: RoomState, _: Player, { reason = '' }: CommandOf<'end-session'>) {
+  const missing = state.players.filter(
+    ({ id, buyIn }) => buyIn > 0 && !state.review?.confirmedPlayerIds.includes(id),
   )
-}
-
-export function confirmResult(state: RoomState, actorId: string) {
-  if (state.phase !== 'reviewing' || !state.review) throw new GameError('Results are not being reviewed yet.')
-  if (!getPlayer(state, actorId).buyIn) throw new GameError('Only players with a buy-in need to confirm.')
-  if (state.review.confirmedPlayerIds.includes(actorId)) return state
-  const next = structuredClone(state)
-  next.review!.confirmedPlayerIds.push(actorId)
-  return record(
-    next,
-    actorId,
-    'result-confirmed',
-    `${getPlayer(state, actorId).name} confirmed their final result.`,
-  )
-}
-
-export function cancelReview(state: RoomState, actorId: string) {
-  requireHost(state, actorId)
-  if (state.phase !== 'reviewing') throw new GameError('The session is not in review.')
-  const next = structuredClone(state)
-  next.review = null
-  next.phase = next.hand ? 'hand-complete' : 'waiting'
-  return record(
-    next,
-    actorId,
-    'review-cancelled',
-    'Host resumed play. Previous result confirmations were cleared.',
-  )
-}
-
-export function endSession(state: RoomState, actorId: string, reason?: string) {
-  requireHost(state, actorId)
-  if (state.phase !== 'reviewing' || !state.review)
-    throw new GameError('Open final review before closing the session.')
-  const missing = state.players.filter((p) => p.buyIn > 0 && !state.review!.confirmedPlayerIds.includes(p.id))
-  if (missing.length) {
-    if (!reason)
-      throw new GameError(
-        'Wait for everyone to confirm, or explain why you are closing without their confirmation.',
-      )
-    requireReason(reason)
-  }
-  if (!roomChipBalance(state).balanced) throw new GameError('Chip totals must balance before closing.')
-  const next = structuredClone(state)
-  for (const player of next.players) {
+  if (missing.length && !reason)
+    throw new GameError(
+      'Wait for everyone to confirm, or explain why you are closing without their confirmation.',
+    )
+  if (missing.length) requireReason(reason)
+  for (const player of state.players) {
     player.cashOut += player.stack
-    player.stack = 0
-    player.seat = null
-    player.pendingRebuy = 0
-    player.queuedRebuy = 0
+    Object.assign(player, { seat: null, stack: 0 } satisfies Partial<Player>)
   }
-  next.phase = 'closed'
-  next.closedAt = Date.now()
-  next.undo = null
-  next.correction = null
-  return record(
-    next,
-    actorId,
-    'session-closed',
-    `Session closed. All remaining stacks were recorded as cash-outs.${missing.length ? ` Unconfirmed: ${missing.map((p) => p.name).join(', ')}. Host note: ${reason!.trim()}` : ' Everyone confirmed their result.'}`,
-  )
+  state.phase = 'closed'
+  const note = missing.length
+    ? `Unconfirmed: ${missing.map(({ name }) => name).join(', ')}. Host note: ${reason.trim()}`
+    : 'Everyone confirmed their result.'
+  return `Session closed. All remaining stacks were recorded as cash-outs. ${note}`
 }
+
+export const sessionRules = {
+  'set-room-lock': {
+    by: 'host',
+    during: UNTIL_CLOSED,
+    run(state, _, { locked }) {
+      state.joinsLocked = locked
+      return locked
+        ? 'Joining locked. Existing players can still reconnect.'
+        : 'Joining reopened by the host.'
+    },
+  },
+  pause: {
+    by: 'host',
+    during: PLAYING,
+    run(state) {
+      Object.assign(state, { phase: 'paused', phaseBeforePause: state.phase })
+      return 'The host paused the table.'
+    },
+  },
+  resume: {
+    by: 'host',
+    during: ['paused'],
+    otherwise: 'The table is not paused.',
+    run(state) {
+      Object.assign(state, { phase: state.phaseBeforePause, phaseBeforePause: null })
+      return 'The host resumed the table.'
+    },
+  },
+  'transfer-host': {
+    by: 'host',
+    during: UNTIL_CLOSED,
+    run(state, actor, { playerId }) {
+      const target = getPlayer(state, playerId)
+      if (target === actor || !target.connected || target.seat === null)
+        throw new GameError('Choose another connected, seated player.')
+      setHost(state, target)
+      return `${actor.name} made ${target.name} the host.`
+    },
+  },
+  'claim-host': {
+    during: UNTIL_CLOSED,
+    run(state, actor) {
+      const host = getPlayer(state, state.hostPlayerId)
+      if (host.connected || !host.disconnectedAt || Date.now() - host.disconnectedAt < 60_000)
+        throw new GameError('Host recovery is available after the host has been disconnected for one minute.')
+      if (actor.seat === null || !actor.connected)
+        throw new GameError('Only a connected, seated player can recover the table.')
+      setHost(state, actor)
+      return `${actor.name} became host after ${host.name} disconnected.`
+    },
+  },
+  'host-fold': {
+    by: 'host',
+    during: STREETS,
+    otherwise: 'Only a disconnected player whose turn it is can be folded by the host.',
+    run(state, actor, { playerId, reason }) {
+      requireReason(reason)
+      const player = getPlayer(state, playerId)
+      if (player.connected || state.hand?.actorPlayerId !== playerId)
+        throw new GameError('Only a disconnected player whose turn it is can be folded by the host.')
+      act(state, player, { type: 'fold' })
+      const result = state.hand.resultSummary ? ` ${state.hand.resultSummary}` : ''
+      return `${actor.name} recorded a fold for ${player.name}: ${reason.trim()}${result}`
+    },
+  },
+  'correct-chips': {
+    by: 'host',
+    during: [...BETWEEN_HANDS, 'reviewing'],
+    otherwise: 'Chip corrections are available between hands or during final review.',
+    run: correctChips,
+  },
+  'begin-review': {
+    by: 'host',
+    during: BETWEEN_HANDS,
+    otherwise: 'Finish the current hand before reviewing results.',
+    run(state) {
+      if (state.players.some(({ pendingRebuy }) => pendingRebuy))
+        throw new GameError('Approve or decline pending rebuys first.')
+      applyQueuedChanges(state)
+      if (!roomChipBalance(state).balanced)
+        throw new GameError('Chip totals must balance before ending the session.')
+      const review = { confirmedPlayerIds: [] }
+      Object.assign(state, { phase: 'reviewing', review } satisfies Partial<RoomState>)
+      return 'Host opened final results for everyone to review. Play is on hold.'
+    },
+  },
+  'confirm-result': {
+    during: ['reviewing'],
+    otherwise: 'Results are not being reviewed yet.',
+    run(state, player) {
+      if (!player.buyIn) throw new GameError('Only players with a buy-in need to confirm.')
+      state.review?.confirmedPlayerIds.push(player.id)
+      return `${player.name} confirmed their final result.`
+    },
+  },
+  'cancel-review': {
+    by: 'host',
+    during: ['reviewing'],
+    otherwise: 'The session is not in review.',
+    run(state) {
+      const phase = state.hand ? 'hand-complete' : 'waiting'
+      Object.assign(state, { phase, review: null } satisfies Partial<RoomState>)
+      return 'Host resumed play. Previous result confirmations were cleared.'
+    },
+  },
+  'end-session': {
+    by: 'host',
+    during: ['reviewing'],
+    otherwise: 'Open final review before closing the session.',
+    run: endSession,
+  },
+} satisfies Partial<Rules>

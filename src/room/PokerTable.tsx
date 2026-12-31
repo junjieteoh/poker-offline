@@ -202,7 +202,7 @@ function Seat({ player, state, isMe }: { player: Player; state: RoomState; isMe:
 function participation(player: Player) {
   if (player.returnNext) return 'Returning next hand'
   if (player.sitOutNext) return 'Sitting out next hand'
-  if (player.sittingOut) return 'Sitting out'
+  return player.sittingOut && 'Sitting out'
 }
 
 /** What the player did in this betting round, with the chips they put in during it. */

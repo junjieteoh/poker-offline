@@ -235,14 +235,14 @@ export class PokerRoom extends DurableObject<Env> {
 
 /** A room can be weeks old, so a release must be able to open rooms saved by earlier ones. */
 function withDefaults(saved: RoomState): RoomState {
-  return {
-    ...saved,
-    undo: saved.undo ?? null,
-    correction: saved.correction ?? null,
-    review: saved.review ?? null,
-    joinsLocked: saved.joinsLocked ?? Boolean(saved.hand),
-    expiresAt: saved.expiresAt ?? Date.now() + ROOM_LIFETIME_MS,
+  const defaults: Partial<RoomState> = {
+    undo: null,
+    correction: null,
+    review: null,
+    joinsLocked: Boolean(saved.hand),
+    expiresAt: Date.now() + ROOM_LIFETIME_MS,
   }
+  return { ...defaults, ...saved }
 }
 
 function withConnection(state: RoomState, playerId: string, connected: boolean): RoomState {
