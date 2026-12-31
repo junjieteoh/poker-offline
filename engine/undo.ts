@@ -31,7 +31,7 @@ function change(table: Table, actorId: string, command: GameCommand): Table {
     state: {
       ...state,
       undo: BETS.has(command.type) ? { playerId: actorId, expiresAt: Date.now() + UNDO_WINDOW_MS } : null,
-      correction: { label: state.events.at(-1)!.message, afterSequence: state.sequence },
+      correction: { label: state.events.at(-1)?.message ?? 'The last action' },
     },
     undoSnapshot: { state: table.state, afterSequence: state.sequence },
   }

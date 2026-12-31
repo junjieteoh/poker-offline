@@ -1,17 +1,32 @@
 import { formatChips } from '../shared/format'
-import type { Player, RoomState } from '../shared/types'
-import { GameError, getPlayer, isHostOrDealer, record, requireHost, tableIsBetweenHands } from './table'
+import type { Player, RoomPhase, RoomState } from '../shared/types'
+import {
+  BETWEEN_HANDS,
+  GameError,
+  getPlayer,
+  isHostOrDealer,
+  record,
+  tableIsBetweenHands,
+  type Rule,
+  type Rules,
+} from './table'
 
-export function cleanName(input: string) {
-  const name = input.trim().replace(/\s+/g, ' ').slice(0, 20)
-  if (name.length < 1) throw new GameError('Enter a nickname.')
-  return name
+type Seated = Player & { seat: number }
+
+export const seated = ({ players }: RoomState) =>
+  players.filter((player): player is Seated => player.seat !== null)
+
+/** Everyone in the order they act: from the seat after this one, round to this one. */
+export function clockwise<P extends Seated>(players: P[], from: number | null) {
+  const isAfter = ({ seat }: P) => seat > (from ?? -1)
+  const bySeat = players.toSorted((a, b) => a.seat - b.seat)
+  return [...bySeat.filter(isAfter), ...bySeat.filter((player) => !isAfter(player))]
 }
 
 export function newPlayer(id: string, name: string): Player {
   return {
     id,
-    name,
+    name: name.trim().replace(/\s+/g, ' '),
     seat: null,
     stack: 0,
     buyIn: 0,
@@ -26,183 +41,28 @@ export function newPlayer(id: string, name: string): Player {
   }
 }
 
-export function addGuest(state: RoomState, playerId: string, nameInput: string): RoomState {
+export function addGuest(state: RoomState, playerId: string, nickname: string): RoomState {
   if (state.phase === 'closed' || state.phase === 'reviewing')
     throw new GameError('This session is ending. Ask the host to start a new table.')
   if (state.joinsLocked)
     throw new GameError('This table is locked. Ask the host to reopen joining in Table menu.')
   if (state.players.length >= 30) throw new GameError('This room has reached its player limit.')
-  const name = cleanName(nameInput)
-  if (state.players.some((player) => player.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+  const guest = newPlayer(playerId, nickname)
+  const { name } = guest
+  if (state.players.some((player) => player.name.toLocaleLowerCase() === name.toLocaleLowerCase()))
     throw new GameError('That nickname is already being used in this room.')
-  }
-  const next = structuredClone(state)
-  next.players.push(newPlayer(playerId, name))
   // Undo would put back a table that the new player was not at.
-  next.undo = null
-  next.correction = null
-  return record(next, playerId, 'player-joined', `${name} joined the room.`)
-}
-
-export function takeSeat(state: RoomState, actorId: string, seat: number) {
-  if (!tableIsBetweenHands(state)) throw new GameError('Seat changes are available between hands.')
-  if (!Number.isInteger(seat) || seat < 0 || seat >= state.settings.maxSeats)
-    throw new GameError('Choose an available seat.')
-  if (state.players.some((player) => player.seat === seat && player.id !== actorId))
-    throw new GameError('That seat was just taken.')
-  const next = structuredClone(state)
-  const player = getPlayer(next, actorId)
-  player.seat = seat
-  player.sittingOut = false
-  player.sitOutNext = false
-  if (player.stack === 0 && player.buyIn === player.cashOut) {
-    player.stack = next.settings.defaultBuyIn
-    player.buyIn += next.settings.defaultBuyIn
-  }
-  return record(
-    next,
-    actorId,
-    'seat-taken',
-    `${player.name} took seat ${seat + 1} with ${formatChips(player.stack)}.`,
-  )
-}
-
-export function leaveSeat(state: RoomState, actorId: string) {
-  if (!tableIsBetweenHands(state)) throw new GameError('Cash out after the current hand.')
-  const next = structuredClone(state)
-  const player = getPlayer(next, actorId)
-  if (player.pendingRebuy || player.queuedRebuy)
-    throw new GameError('Resolve the pending rebuy before cashing out.')
-  const amount = player.stack
-  player.cashOut += amount
-  player.stack = 0
-  player.seat = null
-  player.sittingOut = false
-  return record(next, actorId, 'cash-out', `${player.name} left the seat with ${formatChips(amount)}.`)
-}
-
-export function setParticipation(state: RoomState, actorId: string, sittingOut: boolean) {
-  const next = structuredClone(state)
-  const player = getPlayer(next, actorId)
-  if (player.seat === null) throw new GameError('Take a seat first.')
-  if (tableIsBetweenHands(next)) {
-    player.sittingOut = sittingOut
-    player.sitOutNext = false
-    player.returnNext = false
-  } else if (sittingOut) {
-    player.sitOutNext = true
-    player.returnNext = false
-  } else {
-    player.returnNext = true
-    player.sitOutNext = false
-  }
-  return record(
-    next,
-    actorId,
-    sittingOut ? 'sit-out' : 'return',
-    `${player.name} will ${sittingOut ? 'sit out' : 'return'} next hand.`,
-  )
+  const next = { ...state, players: [...state.players, guest], undo: null, correction: null }
+  return record(next, playerId, 'join', `${name} joined the room.`)
 }
 
 export function applyQueuedChanges(state: RoomState) {
   for (const player of state.players) {
-    if (player.sitOutNext) player.sittingOut = true
-    if (player.returnNext) player.sittingOut = false
+    player.sittingOut = willSitOut(player)
     player.sitOutNext = false
     player.returnNext = false
   }
   addQueuedRebuys(state)
-}
-
-export function eligibleForNextHand(player: Player) {
-  const sittingOut = player.returnNext ? false : player.sitOutNext || player.sittingOut
-  return player.seat !== null && player.stack + player.queuedRebuy > 0 && !sittingOut
-}
-
-export function nextHandStatus(state: RoomState, playerId: string) {
-  const player = getPlayer(state, playerId)
-  const ready = state.players.filter(eligibleForNextHand)
-  const between = tableIsBetweenHands(state)
-  const returning = player.returnNext || (!player.sittingOut && !player.sitOutNext)
-  const canReturn = player.seat !== null && !returning
-  const needsChips = player.seat !== null && player.stack + player.queuedRebuy === 0
-  const waitingFor = state.players
-    .filter((p) => p.seat !== null && !eligibleForNextHand(p))
-    .map(
-      (p) =>
-        `${p.name} ${p.returnNext || (!p.sittingOut && !p.sitOutNext) ? 'needs chips' : 'is sitting out'}`,
-    )
-  const reason = canReturn
-    ? 'You’re sitting out of the next hand.'
-    : needsChips
-      ? 'Add chips to play the next hand.'
-      : ready.length < 2
-        ? waitingFor.length
-          ? waitingFor.join(' · ')
-          : 'Waiting for another player to take a seat.'
-        : !isHostOrDealer(state, playerId)
-          ? 'Waiting for the host or dealer to start.'
-          : player.seat === null
-            ? 'Take a seat to start the next hand.'
-            : 'Ready for the next hand.'
-  return {
-    canStart:
-      between &&
-      isHostOrDealer(state, playerId) &&
-      (playerId === state.hostPlayerId || eligibleForNextHand(player)) &&
-      ready.length >= 2,
-    canReturn,
-    needsChips,
-    reason,
-  }
-}
-
-export function requestRebuy(state: RoomState, actorId: string, amount: number) {
-  if (!Number.isSafeInteger(amount) || amount <= 0) throw new GameError('Enter a valid rebuy amount.')
-  const next = structuredClone(state)
-  const player = getPlayer(next, actorId)
-  if (player.seat === null) throw new GameError('Take a seat before requesting more chips.')
-  if (player.pendingRebuy > 0 || player.queuedRebuy > 0)
-    throw new GameError('Your rebuy is already waiting to be added.')
-  if (amount < next.settings.minBuyIn || amount > next.settings.maxBuyIn)
-    throw new GameError('Rebuy is outside the table limits.')
-  player.pendingRebuy = amount
-  return record(
-    next,
-    actorId,
-    'rebuy-requested',
-    `${player.name} requested ${formatChips(amount)} more chips.`,
-  )
-}
-
-export function approveRebuy(state: RoomState, actorId: string, playerId: string) {
-  requireHost(state, actorId)
-  const next = structuredClone(state)
-  const player = getPlayer(next, playerId)
-  if (player.pendingRebuy <= 0) throw new GameError('That player has no pending rebuy.')
-  const amount = player.pendingRebuy
-  player.pendingRebuy = 0
-  if (tableIsBetweenHands(next)) {
-    player.stack += amount
-    player.buyIn += amount
-  } else {
-    player.queuedRebuy += amount
-  }
-  return record(
-    next,
-    actorId,
-    'rebuy-approved',
-    `${player.name} received ${formatChips(amount)} more chips${tableIsBetweenHands(next) ? '.' : ' after the current hand.'}`,
-  )
-}
-
-export function rejectRebuy(state: RoomState, actorId: string, playerId: string) {
-  requireHost(state, actorId)
-  const next = structuredClone(state)
-  const player = getPlayer(next, playerId)
-  if (!player.pendingRebuy) throw new GameError('No pending request to decline.')
-  player.pendingRebuy = 0
-  return record(next, actorId, 'rebuy-declined', `Host declined ${player.name}’s rebuy request.`)
 }
 
 export function addQueuedRebuys(state: RoomState) {
@@ -212,3 +72,130 @@ export function addQueuedRebuys(state: RoomState) {
     player.queuedRebuy = 0
   }
 }
+
+const willSitOut = (player: Player) => !player.returnNext && (player.sitOutNext || player.sittingOut)
+const hasChips = (player: Player) => player.stack + player.queuedRebuy > 0
+export const eligibleForNextHand = (player: Player) =>
+  player.seat !== null && hasChips(player) && !willSitOut(player)
+
+export function nextHandStatus(state: RoomState, playerId: string) {
+  const player = getPlayer(state, playerId)
+  const isSeated = player.seat !== null
+  const ready = state.players.filter(eligibleForNextHand)
+  const mayDeal = isHostOrDealer(state, playerId)
+  const enough = ready.length >= 2
+  const canReturn = isSeated && willSitOut(player)
+  const needsChips = isSeated && !hasChips(player)
+  const reason = () => {
+    if (canReturn) return 'You’re sitting out of the next hand.'
+    if (needsChips) return 'Add chips to play the next hand.'
+    if (!enough) {
+      const others = seated(state).filter((other) => !ready.includes(other))
+      const waitingFor = others.map((p) => `${p.name} ${willSitOut(p) ? 'is sitting out' : 'needs chips'}`)
+      return waitingFor.join(' · ') || 'Waiting for another player to take a seat.'
+    }
+    if (!mayDeal) return 'Waiting for the host or dealer to start.'
+    return isSeated ? 'Ready for the next hand.' : 'Take a seat to start the next hand.'
+  }
+  const isReady = playerId === state.hostPlayerId || ready.includes(player)
+  return {
+    canStart: tableIsBetweenHands(state) && mayDeal && isReady && enough,
+    canReturn,
+    needsChips,
+    reason: reason(),
+  }
+}
+
+/** Every phase except the ones that stop play. */
+export const PLAYING: readonly RoomPhase[] = [
+  ...BETWEEN_HANDS,
+  'preparing',
+  'preflop',
+  'await-flop',
+  'flop',
+  'await-turn',
+  'turn',
+  'await-river',
+  'river',
+  'runout',
+  'showdown',
+]
+
+const sitOut = (isOut: boolean): Rule<unknown> => ({
+  during: PLAYING,
+  run(state, player) {
+    if (player.seat === null) throw new GameError('Take a seat first.')
+    const isNow = tableIsBetweenHands(state)
+    if (isNow) player.sittingOut = isOut
+    player.sitOutNext = !isNow && isOut
+    player.returnNext = !isNow && !isOut
+    return `${player.name} will ${isOut ? 'sit out' : 'return'} next hand.`
+  },
+})
+
+export const seatRules = {
+  'sit-out-next': sitOut(true),
+  'return-next': sitOut(false),
+  'take-seat': {
+    during: BETWEEN_HANDS,
+    otherwise: 'Seat changes are available between hands.',
+    run(state, player, { seat }) {
+      if (state.players.some((other) => other.seat === seat && other !== player))
+        throw new GameError('That seat was just taken.')
+      Object.assign(player, { seat, sittingOut: false, sitOutNext: false } satisfies Partial<Player>)
+      if (player.stack === 0 && player.buyIn === player.cashOut) {
+        player.stack = state.settings.defaultBuyIn
+        player.buyIn += state.settings.defaultBuyIn
+      }
+      return `${player.name} took seat ${seat + 1} with ${formatChips(player.stack)}.`
+    },
+  },
+  'leave-seat': {
+    during: BETWEEN_HANDS,
+    otherwise: 'Cash out after the current hand.',
+    run(_, player) {
+      if (player.pendingRebuy || player.queuedRebuy)
+        throw new GameError('Resolve the pending rebuy before cashing out.')
+      const amount = player.stack
+      player.cashOut += amount
+      Object.assign(player, { seat: null, stack: 0, sittingOut: false } satisfies Partial<Player>)
+      return `${player.name} left the seat with ${formatChips(amount)}.`
+    },
+  },
+  'request-rebuy': {
+    during: PLAYING,
+    run({ settings }, player, { amount }) {
+      if (player.seat === null) throw new GameError('Take a seat before requesting more chips.')
+      if (player.pendingRebuy || player.queuedRebuy)
+        throw new GameError('Your rebuy is already waiting to be added.')
+      if (amount < settings.minBuyIn || amount > settings.maxBuyIn)
+        throw new GameError('Rebuy is outside the table limits.')
+      player.pendingRebuy = amount
+      return `${player.name} requested ${formatChips(amount)} more chips.`
+    },
+  },
+  'approve-rebuy': {
+    by: 'host',
+    during: PLAYING,
+    run(state, _, { playerId }) {
+      const player = getPlayer(state, playerId)
+      const amount = player.pendingRebuy
+      if (!amount) throw new GameError('That player has no pending rebuy.')
+      player.pendingRebuy = 0
+      player.queuedRebuy = amount
+      const isNow = tableIsBetweenHands(state)
+      if (isNow) addQueuedRebuys(state)
+      return `${player.name} received ${formatChips(amount)} more chips${isNow ? '' : ' after the current hand'}.`
+    },
+  },
+  'reject-rebuy': {
+    by: 'host',
+    during: PLAYING,
+    run(state, _, { playerId }) {
+      const player = getPlayer(state, playerId)
+      if (!player.pendingRebuy) throw new GameError('No pending request to decline.')
+      player.pendingRebuy = 0
+      return `Host declined ${player.name}’s rebuy request.`
+    },
+  },
+} satisfies Partial<Rules>

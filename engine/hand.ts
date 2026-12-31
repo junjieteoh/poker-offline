@@ -1,448 +1,295 @@
 import { formatChips } from '../shared/format'
-import type { HandAction, HandState, Player, RoomPhase, RoomState, Street } from '../shared/types'
+import { STREETS, type HandAction, type HandState, type Player, type RoomState } from '../shared/types'
 import { buildPots } from './pots'
-import { addQueuedRebuys, applyQueuedChanges, eligibleForNextHand } from './seats'
-import { GameError, getPlayer, record, requireHostOrDealer, tableIsBetweenHands } from './table'
+import { addQueuedRebuys, applyQueuedChanges, clockwise, eligibleForNextHand, seated } from './seats'
+import { BETWEEN_HANDS, GameError, getPlayer, handOf, type CommandOf, type Rules } from './table'
 
-export function startNewHand(state: RoomState, actorId: string) {
-  if (!tableIsBetweenHands(state)) throw new GameError('Finish the current hand first.')
-  requireHostOrDealer(state, actorId)
-  const next = structuredClone(state)
-  applyQueuedChanges(next)
-  const active = next.players.filter(eligibleForNextHand)
-  if (active.length < 2)
-    throw new GameError(
-      `At least two players must be ready. ${next.players
-        .filter((p) => p.seat !== null && !eligibleForNextHand(p))
-        .map((p) => `${p.name}: ${p.sittingOut ? 'sitting out' : 'needs chips'}`)
-        .join(' · ')}`,
-    )
+type Bet = CommandOf<'fold' | 'check' | 'call' | 'raise' | 'all-in'>
 
-  let dealer: Player
-  if (next.dealerSeat === null) {
-    dealer = [...active].toSorted((a, b) => a.seat! - b.seat!)[Math.floor(Math.random() * active.length)]
-  } else {
-    dealer = nextPlayerClockwise(active, next.dealerSeat)
+const AFTER_STREET = {
+  preflop: 'await-flop',
+  flop: 'await-turn',
+  turn: 'await-river',
+  river: 'showdown',
+} as const
+
+function startHand(state: RoomState, actor: Player) {
+  applyQueuedChanges(state)
+  const active = seated(state).filter(eligibleForNextHand)
+  if (active.length < 2) {
+    const notReady = seated(state).filter((player) => !active.includes(player))
+    const reasons = notReady.map((p) => `${p.name}: ${p.sittingOut ? 'sitting out' : 'needs chips'}`)
+    throw new GameError(`At least two players must be ready. ${reasons.join(' · ')}`)
   }
-  if (actorId !== state.hostPlayerId && !active.some((player) => player.id === actorId))
+  if (actor.id !== state.hostPlayerId && !active.some(({ id }) => id === actor.id))
     throw new GameError('Take an active seat before starting the hand.')
 
-  const smallBlind = active.length === 2 ? dealer : nextPlayerClockwise(active, dealer.seat!)
-  const bigBlind = nextPlayerClockwise(active, smallBlind.seat!)
-  next.dealerSeat = dealer.seat
-
-  const contributions: Record<string, number> = {}
-  const streetContributions: Record<string, number> = {}
-  const actedThisStreet: Record<string, boolean> = {}
-  const actedAtBet: Record<string, number> = {}
-  for (const player of active) {
-    contributions[player.id] = 0
-    streetContributions[player.id] = 0
-    actedThisStreet[player.id] = false
-    actedAtBet[player.id] = 0
-  }
+  const first = state.dealerSeat === null ? Math.floor(Math.random() * active.length) : 0
+  const dealer = clockwise(active, state.dealerSeat)[first]
+  const others = clockwise(active, dealer.seat)
+  const [small, big] = active.length === 2 ? [dealer, others[0]] : others
+  const { smallBlind, bigBlind } = state.settings
+  const each = <T>(value: T) => Object.fromEntries(active.map(({ id }) => [id, value]))
 
   const hand: HandState = {
     id: crypto.randomUUID(),
-    number: (next.hand?.number ?? 0) + 1,
+    number: (state.hand?.number ?? 0) + 1,
     street: 'preflop',
-    participantIds: active.map((player) => player.id),
+    participantIds: active.map(({ id }) => id),
     dealerPlayerId: dealer.id,
-    smallBlindPlayerId: smallBlind.id,
-    bigBlindPlayerId: bigBlind.id,
+    smallBlindPlayerId: small.id,
+    bigBlindPlayerId: big.id,
     actorPlayerId: null,
-    currentBet: next.settings.bigBlind,
-    minimumRaise: next.settings.bigBlind,
-    totalContributions: contributions,
-    streetContributions,
-    actedThisStreet,
-    actedAtBet,
+    currentBet: bigBlind,
+    minimumRaise: bigBlind,
+    totalContributions: each(0),
+    streetContributions: each(0),
+    actedThisStreet: each(false),
+    actedAtBet: each(0),
     foldedPlayerIds: [],
     allInPlayerIds: [],
     actions: [],
     pots: [],
     resultSummary: null,
   }
-  next.hand = hand
-  postBlind(next, smallBlind.id, next.settings.smallBlind, 'small-blind')
-  postBlind(next, bigBlind.id, next.settings.bigBlind, 'big-blind')
+  moveChips(hand, small, 'small-blind', Math.min(small.stack, smallBlind))
+  moveChips(hand, big, 'big-blind', Math.min(big.stack, bigBlind))
   hand.pots = buildPots(hand)
-  if (!state.hand) next.joinsLocked = true
-  next.phase = 'preparing'
-  return record(
-    next,
-    actorId,
-    'hand-prepared',
-    `Hand ${hand.number}: ${dealer.name} is dealing to ${active.length} players.`,
-  )
+  if (!state.hand) state.joinsLocked = true
+  state.dealerSeat = dealer.seat
+  state.hand = hand
+  state.phase = 'preparing'
+  return `Hand ${hand.number}: ${dealer.name} is dealing to ${active.length} players.`
 }
 
-function postBlind(state: RoomState, playerId: string, blind: number, type: 'small-blind' | 'big-blind') {
-  const amount = Math.min(getPlayer(state, playerId).stack, blind)
-  commit(state, playerId, amount)
-  pushAction(state.hand!, playerId, type, amount, amount)
+function dealCards(state: RoomState) {
+  const hand = handOf(state)
+  // With one player left to act, the bet to match is what a short all-in blind really put in.
+  if (ableToBet(hand).length <= 1) hand.currentBet = Math.max(...Object.values(hand.streetContributions))
+  passTheTurn(state, hand, hand.bigBlindPlayerId)
+  return 'Physical cards dealt. Preflop action started.'
 }
 
-export function cardsDealt(state: RoomState, actorId: string) {
-  if (state.phase !== 'preparing' || !state.hand) throw new GameError('The table is not waiting for cards.')
-  requireHostOrDealer(state, actorId)
-  const next = structuredClone(state)
-  const hand = next.hand!
-  const activeWithChips = actionablePlayers(next)
-  if (activeWithChips.length <= 1) {
-    hand.currentBet = Math.max(...Object.values(hand.streetContributions))
-    const sole = activeWithChips[0]
-    if (sole && hand.streetContributions[sole] < hand.currentBet) {
-      next.phase = 'preflop'
-      hand.actorPlayerId = sole
-    } else {
-      reconcileUncalled(next)
-      hand.pots = buildPots(hand)
-      next.phase = 'runout'
-      hand.actorPlayerId = null
-    }
-  } else {
-    const startFrom = hand.bigBlindPlayerId
-    hand.actorPlayerId = nextNeedingAction(next, startFrom)
-    next.phase = 'preflop'
+function dealStreet(state: RoomState) {
+  const hand = handOf(state)
+  hand.street = STREETS[STREETS.indexOf(hand.street) + 1]
+  hand.currentBet = 0
+  hand.minimumRaise = state.settings.bigBlind
+  for (const id of hand.participantIds) {
+    hand.streetContributions[id] = 0
+    hand.actedThisStreet[id] = false
+    hand.actedAtBet[id] = 0
   }
-  return record(next, actorId, 'cards-dealt', 'Physical cards dealt. Preflop action started.')
-}
-
-export function act(
-  state: RoomState,
-  actorId: string,
-  type: 'fold' | 'check' | 'call' | 'raise' | 'all-in',
-  raiseTo?: number,
-) {
-  if (!activePhase(state.phase) || !state.hand)
-    throw new GameError('The hand is not waiting for a player action.')
-  if (state.hand.actorPlayerId !== actorId) throw new GameError('It is not your turn.')
-  const next = structuredClone(state)
-  const hand = next.hand!
-  const player = getPlayer(next, actorId)
-  const contribution = hand.streetContributions[actorId]
-  const toCall = Math.max(0, hand.currentBet - contribution)
-
-  if (type === 'fold') {
-    hand.foldedPlayerIds.push(actorId)
-    markActed(hand, actorId)
-    pushAction(hand, actorId, 'fold', 0)
-  } else if (type === 'check') {
-    if (toCall !== 0) throw new GameError(`There are ${formatChips(toCall)} chips to call.`)
-    markActed(hand, actorId)
-    pushAction(hand, actorId, 'check', 0)
-  } else if (type === 'call') {
-    if (toCall === 0) throw new GameError('You can check; there is nothing to call.')
-    const amount = Math.min(player.stack, toCall)
-    commit(next, actorId, amount)
-    markActed(hand, actorId)
-    pushAction(
-      hand,
-      actorId,
-      player.stack === 0 ? 'all-in' : 'call',
-      amount,
-      hand.streetContributions[actorId],
-    )
-  } else {
-    const target = type === 'all-in' ? contribution + player.stack : raiseTo
-    if (target === undefined || !Number.isSafeInteger(target))
-      throw new GameError('Choose a valid raise amount.')
-    const maximum = contribution + player.stack
-    if (target > maximum) throw new GameError(`Your maximum is ${formatChips(maximum)}.`)
-    if (target <= contribution) throw new GameError('Raise amount must add chips to the pot.')
-    if (target <= hand.currentBet) {
-      if (type !== 'all-in' || target !== maximum) throw new GameError('That amount is a call, not a raise.')
-      const amount = target - contribution
-      commit(next, actorId, amount)
-      markActed(hand, actorId)
-      pushAction(hand, actorId, 'all-in', amount, target)
-    } else {
-      if (actionablePlayers(next).length <= 1)
-        throw new GameError('Everyone else is all-in. You may only call or fold.')
-      if (!canPlayerRaise(hand, actorId))
-        throw new GameError('Betting was not reopened, so you may only call or fold.')
-      const increment = target - hand.currentBet
-      const isAllIn = target === maximum
-      if (increment < hand.minimumRaise && !isAllIn) {
-        throw new GameError(`Minimum raise is to ${formatChips(hand.currentBet + hand.minimumRaise)}.`)
-      }
-      const amount = target - contribution
-      commit(next, actorId, amount)
-      hand.currentBet = target
-      if (increment >= hand.minimumRaise) hand.minimumRaise = increment
-      markActed(hand, actorId)
-      pushAction(
-        hand,
-        actorId,
-        isAllIn ? 'all-in' : contribution === 0 && toCall === 0 ? 'bet' : 'raise',
-        amount,
-        target,
-      )
-    }
-  }
-
-  hand.pots = buildPots(hand)
-  return advanceAfterAction(next, actorId)
+  passTheTurn(state, hand, hand.dealerPlayerId)
+  return `Physical ${hand.street} dealt.`
 }
 
 export type LegalActions = NonNullable<ReturnType<typeof legalActions>>
 
-export function legalActions(state: RoomState, playerId: string) {
-  const hand = state.hand
-  const player = state.players.find((candidate) => candidate.id === playerId)
-  if (!hand || !player || hand.actorPlayerId !== playerId || !activePhase(state.phase)) return null
-  const contribution = hand.streetContributions[playerId]
-  const toCall = Math.max(0, hand.currentBet - contribution)
-  const maximumTo = contribution + player.stack
-  const canRaise =
-    maximumTo > hand.currentBet && actionablePlayers(state).length > 1 && canPlayerRaise(hand, playerId)
+/** What this player may do now, or null when it is not their turn. */
+export function legalActions({ phase, hand, players }: RoomState, playerId: string) {
+  const player = players.find(({ id }) => id === playerId)
+  if (!player || hand?.actorPlayerId !== playerId || hand.street !== phase) return null
+  const { currentBet, minimumRaise, streetContributions, actedThisStreet, actedAtBet } = hand
+  const toCall = currentBet - streetContributions[playerId]
+  const maximumTo = streetContributions[playerId] + player.stack
+  // A short all-in does not reopen the betting for players who already acted.
+  const isOpen = !actedThisStreet[playerId] || currentBet - actedAtBet[playerId] >= minimumRaise
+  const canRaise = isOpen && maximumTo > currentBet && ableToBet(hand).length > 1
   return {
     toCall: Math.min(toCall, player.stack),
     canCheck: toCall === 0,
-    canCall: toCall > 0,
     canRaise,
-    minimumRaiseTo: canRaise ? Math.min(maximumTo, hand.currentBet + hand.minimumRaise) : null,
+    minimumRaiseTo: canRaise ? Math.min(maximumTo, currentBet + minimumRaise) : null,
     maximumTo,
   }
 }
 
-function markActed(hand: HandState, playerId: string) {
-  hand.actedThisStreet[playerId] = true
-  hand.actedAtBet[playerId] = hand.currentBet
-}
-
-function canPlayerRaise(hand: HandState, playerId: string) {
-  if (!hand.actedThisStreet[playerId]) return true
-  return hand.currentBet - hand.actedAtBet[playerId] >= hand.minimumRaise
-}
-
-function commit(state: RoomState, playerId: string, amount: number) {
-  const hand = state.hand!
-  const player = getPlayer(state, playerId)
-  if (amount < 0 || amount > player.stack) throw new GameError('Invalid chip movement.')
-  player.stack -= amount
-  hand.totalContributions[playerId] += amount
-  hand.streetContributions[playerId] += amount
-  if (player.stack === 0 && !hand.allInPlayerIds.includes(playerId)) hand.allInPlayerIds.push(playerId)
-}
-
-function pushAction(
-  hand: HandState,
-  playerId: string,
-  type: HandAction['type'],
-  amount: number,
-  toAmount?: number,
-) {
-  hand.actions.push({
-    id: crypto.randomUUID(),
-    playerId,
-    type,
-    amount,
-    toAmount,
-    street: hand.street,
-    at: Date.now(),
-  })
-}
-
-function advanceAfterAction(state: RoomState, actorId: string) {
-  const hand = state.hand!
-  const remaining = nonFoldedIds(hand)
-  const actor = getPlayer(state, actorId)
-  const action = hand.actions[hand.actions.length - 1]
-  const description = describe(actor.name, action)
-
-  if (remaining.length === 1) {
-    reconcileUncalled(state)
-    hand.pots = buildPots(hand)
-    const winner = getPlayer(state, remaining[0])
-    const won = hand.pots.reduce((sum, pot) => sum + pot.amount, 0)
-    winner.stack += won
-    finishHand(state, `${winner.name} won ${formatChips(won)}; everyone else folded.`)
-    return record(state, actorId, 'hand-awarded', `${description} ${hand.resultSummary}`)
+/** The total this player wants in front of them, if the rules allow it. */
+function targetOf(bet: Bet, hand: HandState, placed: number, { maximumTo }: LegalActions) {
+  const { currentBet } = hand
+  switch (bet.type) {
+    case 'fold':
+      return placed
+    case 'check':
+      if (currentBet > placed)
+        throw new GameError(`There are ${formatChips(currentBet - placed)} chips to call.`)
+      return placed
+    case 'call':
+      if (currentBet === placed) throw new GameError('You can check; there is nothing to call.')
+      return Math.min(currentBet, maximumTo)
+    case 'raise':
+      if (bet.to > maximumTo) throw new GameError(`Your maximum is ${formatChips(maximumTo)}.`)
+      if (bet.to <= currentBet) throw new GameError('That amount is a call, not a raise.')
+      return bet.to
+    case 'all-in':
+      return maximumTo
   }
-
-  const active = actionablePlayers(state)
-  // A short all-in blind can leave the bet above what anyone still in the hand has put in.
-  const soleMatched =
-    active.length === 1 &&
-    remaining.every((id) => hand.totalContributions[id] <= hand.totalContributions[active[0]])
-  const nextActor = soleMatched ? null : nextNeedingAction(state, actorId)
-  if (nextActor) {
-    hand.actorPlayerId = nextActor
-    return record(state, actorId, `action-${action.type}`, description)
-  }
-
-  if (bettingRoundComplete(state) || active.length <= 1) {
-    reconcileUncalled(state)
-    hand.pots = buildPots(hand)
-    hand.actorPlayerId = null
-    if (hand.street === 'river') state.phase = 'showdown'
-    else if (active.length <= 1) state.phase = 'runout'
-    else
-      state.phase =
-        hand.street === 'preflop' ? 'await-flop' : hand.street === 'flop' ? 'await-turn' : 'await-river'
-    return record(state, actorId, 'betting-closed', `${description} Betting closed on the ${hand.street}.`)
-  }
-
-  throw new GameError('The betting state could not advance safely.')
 }
 
-function describe(name: string, { type, amount, toAmount = amount }: HandAction) {
+export function act(state: RoomState, player: Player, bet: Bet) {
+  const hand = handOf(state)
+  const legal = legalActions(state, player.id)
+  if (!legal) throw new GameError('It is not your turn.')
+  const placed = hand.streetContributions[player.id]
+  const target = targetOf(bet, hand, placed, legal)
+  const raiseBy = target - hand.currentBet
+  const isOpening = hand.currentBet === 0
+  if (raiseBy > 0) {
+    if (ableToBet(hand).length <= 1)
+      throw new GameError('Everyone else is all-in. You may only call or fold.')
+    if (legal.minimumRaiseTo === null)
+      throw new GameError('Betting was not reopened, so you may only call or fold.')
+    if (target < legal.minimumRaiseTo)
+      throw new GameError(`Minimum raise is to ${formatChips(legal.minimumRaiseTo)}.`)
+    hand.minimumRaise = Math.max(hand.minimumRaise, raiseBy)
+    hand.currentBet = target
+  }
+  if (bet.type === 'fold') hand.foldedPlayerIds.push(player.id)
+  hand.actedThisStreet[player.id] = true
+  hand.actedAtBet[player.id] = hand.currentBet
+
+  const called = bet.type === 'raise' && isOpening ? 'bet' : bet.type
+  const type = target === legal.maximumTo ? 'all-in' : called
+  moveChips(hand, player, type, target - placed)
+  return describe(player.name, type, target, target - placed) + passTheTurn(state, hand, player.id)
+}
+
+function describe(name: string, type: Bet['type'] | 'bet', target: number, added: number) {
   switch (type) {
     case 'fold':
       return `${name} folded.`
     case 'check':
       return `${name} checked.`
     case 'call':
-      return `${name} called ${formatChips(amount)}.`
+      return `${name} called ${formatChips(added)}.`
     case 'all-in':
-      return `${name} went all-in for ${formatChips(toAmount)}.`
+      return `${name} went all-in for ${formatChips(target)}.`
     case 'bet':
-      return `${name} bet ${formatChips(toAmount)}.`
-    default:
-      return `${name} raised to ${formatChips(toAmount)}.`
+      return `${name} bet ${formatChips(target)}.`
+    case 'raise':
+      return `${name} raised to ${formatChips(target)}.`
   }
 }
 
-function nextNeedingAction(state: RoomState, afterPlayerId: string) {
-  const hand = state.hand!
-  const ordered = hand.participantIds.map((id) => getPlayer(state, id)).toSorted((a, b) => a.seat! - b.seat!)
-  const after = getPlayer(state, afterPlayerId)
-  const candidates = ordered.filter((player) => needsAction(hand, player.id))
-  if (candidates.length === 0) return null
-  return nextPlayerClockwise(candidates, after.seat!).id
-}
-
-function needsAction(hand: HandState, playerId: string) {
-  return (
-    !hand.foldedPlayerIds.includes(playerId) &&
-    !hand.allInPlayerIds.includes(playerId) &&
-    (!hand.actedThisStreet[playerId] || hand.streetContributions[playerId] < hand.currentBet)
-  )
-}
-
-function bettingRoundComplete(state: RoomState) {
-  const hand = state.hand!
-  return actionablePlayers(state).every(
-    (id) => hand.actedThisStreet[id] && hand.streetContributions[id] === hand.currentBet,
-  )
-}
-
-function reconcileUncalled(state: RoomState) {
-  const hand = state.hand!
-  const entries = Object.entries(hand.totalContributions).toSorted((a, b) => b[1] - a[1])
-  if (entries.length < 2 || entries[0][1] === entries[1][1]) return
-  const [playerId, highest] = entries[0]
-  const refund = highest - entries[1][1]
-  if (refund <= 0) return
-  hand.totalContributions[playerId] -= refund
-  hand.streetContributions[playerId] = Math.max(0, hand.streetContributions[playerId] - refund)
-  getPlayer(state, playerId).stack += refund
-  pushAction(hand, playerId, 'refund', refund, hand.streetContributions[playerId])
-}
-
-export function streetDealt(state: RoomState, actorId: string) {
-  const map: Partial<Record<RoomPhase, Street>> = {
-    'await-flop': 'flop',
-    'await-turn': 'turn',
-    'await-river': 'river',
-  }
-  const street = map[state.phase]
-  if (!street || !state.hand) throw new GameError('The table is not waiting for the next board card.')
-  requireHostOrDealer(state, actorId)
-  const next = structuredClone(state)
-  const hand = next.hand!
-  hand.street = street
-  hand.currentBet = 0
-  hand.minimumRaise = next.settings.bigBlind
-  hand.actorPlayerId = null
-  for (const id of hand.participantIds) {
-    hand.streetContributions[id] = 0
-    hand.actedThisStreet[id] = false
-    hand.actedAtBet[id] = 0
-  }
-  const actionable = actionablePlayers(next)
-  if (actionable.length <= 1) {
-    next.phase = street === 'river' ? 'showdown' : 'runout'
-  } else {
-    hand.actorPlayerId = nextNeedingAction(next, hand.dealerPlayerId)
-    next.phase = street
-  }
-  return record(next, actorId, `${street}-dealt`, `Physical ${street} dealt.`)
-}
-
-export function runoutComplete(state: RoomState, actorId: string) {
-  if (state.phase !== 'runout' || !state.hand)
-    throw new GameError('The table is not waiting for an all-in runout.')
-  requireHostOrDealer(state, actorId)
-  const next = structuredClone(state)
-  next.hand!.street = 'river'
-  next.phase = 'showdown'
-  return record(next, actorId, 'runout-complete', 'Physical board completed. Choose the winners.')
-}
-
-export function awardPots(
-  state: RoomState,
-  actorId: string,
-  awards: Array<{ potIndex: number; winnerIds: string[] }>,
-) {
-  if (state.phase !== 'showdown' || !state.hand) throw new GameError('The hand is not at showdown.')
-  requireHostOrDealer(state, actorId)
-  const next = structuredClone(state)
-  const hand = next.hand!
-  hand.pots = buildPots(hand)
-  if (awards.length !== hand.pots.length) throw new GameError('Choose winners for every pot.')
-  const byIndex = new Map(awards.map((award) => [award.potIndex, award.winnerIds]))
-  const summaries: string[] = []
-  hand.pots.forEach((pot, index) => {
-    const winners = [...new Set(byIndex.get(index) ?? [])]
-    if (winners.length === 0) throw new GameError(`Choose a winner for pot ${index + 1}.`)
-    if (winners.some((id) => !pot.eligiblePlayerIds.includes(id)))
-      throw new GameError(`A selected player is not eligible for pot ${index + 1}.`)
-    const share = Math.floor(pot.amount / winners.length)
-    let remainder = pot.amount % winners.length
-    const orderedWinners = clockwiseFromDealer(next, winners)
-    for (const winnerId of orderedWinners) {
-      getPlayer(next, winnerId).stack += share + (remainder > 0 ? 1 : 0)
-      remainder = Math.max(0, remainder - 1)
-    }
-    summaries.push(
-      `${orderedWinners.map((id) => getPlayer(next, id).name).join(' & ')} won ${formatChips(pot.amount)}`,
-    )
+function moveChips(hand: HandState, player: Player, type: HandAction['type'], amount: number) {
+  const { id: playerId } = player
+  player.stack -= amount
+  hand.totalContributions[playerId] += amount
+  hand.streetContributions[playerId] += amount
+  if (player.stack === 0) hand.allInPlayerIds.push(playerId)
+  hand.actions.push({
+    id: crypto.randomUUID(),
+    playerId,
+    type,
+    amount: Math.abs(amount),
+    street: hand.street,
   })
-  finishHand(next, summaries.join(' · '))
-  return record(next, actorId, 'showdown-awarded', hand.resultSummary!)
 }
 
-function finishHand(state: RoomState, summary: string) {
+/** Gives the turn to the next player who still has to act. If there is none, it closes the betting. */
+function passTheTurn(state: RoomState, hand: HandState, afterPlayerId: string) {
+  const { totalContributions: paid, streetContributions, actedThisStreet, currentBet } = hand
+  const live = stillIn(hand)
+  const able = ableToBet(hand)
+  // A short all-in blind can leave the bet above what anyone still in the hand has put in.
+  const nothingToCall = able.length === 1 && live.every((id) => paid[id] <= paid[able[0]])
+  const waitingOn = nothingToCall
+    ? []
+    : able.filter((id) => !actedThisStreet[id] || streetContributions[id] < currentBet)
+  const next = clockwise(seated(state), getPlayer(state, afterPlayerId).seat).find(({ id }) =>
+    waitingOn.includes(id),
+  )
+  hand.actorPlayerId = next?.id ?? null
+  if (!next) returnUncalledBet(state, hand)
+  hand.pots = buildPots(hand)
+  if (next) {
+    state.phase = hand.street
+    return ''
+  }
+  if (live.length === 1) {
+    const winner = getPlayer(state, live[0])
+    const won = hand.pots.reduce((sum, { amount }) => sum + amount, 0)
+    winner.stack += won
+    return ` ${finishHand(state, hand, `${winner.name} won ${formatChips(won)}; everyone else folded.`)}`
+  }
+  state.phase = able.length <= 1 && hand.street !== 'river' ? 'runout' : AFTER_STREET[hand.street]
+  return ` Betting closed on the ${hand.street}.`
+}
+
+function returnUncalledBet(state: RoomState, hand: HandState) {
+  const [[id, most], [, second]] = Object.entries(hand.totalContributions).toSorted(([, a], [, b]) => b - a)
+  if (most > second) moveChips(hand, getPlayer(state, id), 'refund', second - most)
+}
+
+function awardPots(state: RoomState, _: Player, { awards }: CommandOf<'award-pots'>) {
+  const hand = handOf(state)
+  if (awards.length !== hand.pots.length) throw new GameError('Choose winners for every pot.')
+  const summaries = hand.pots.map(({ amount, eligiblePlayerIds }, index) => {
+    const ids = awards.find(({ potIndex }) => potIndex === index)?.winnerIds
+    if (!ids) throw new GameError(`Choose a winner for pot ${index + 1}.`)
+    if (ids.some((id) => !eligiblePlayerIds.includes(id)))
+      throw new GameError(`A selected player is not eligible for pot ${index + 1}.`)
+    const winners = clockwise(seated(state), state.dealerSeat).filter(({ id }) => ids.includes(id))
+    winners.forEach((winner, place) => {
+      const oddChip = place < amount % winners.length ? 1 : 0
+      winner.stack += Math.floor(amount / winners.length) + oddChip
+    })
+    return `${winners.map(({ name }) => name).join(' & ')} won ${formatChips(amount)}`
+  })
+  return finishHand(state, hand, summaries.join(' · '))
+}
+
+function finishHand(state: RoomState, hand: HandState, summary: string) {
   state.phase = 'hand-complete'
-  state.hand!.actorPlayerId = null
-  state.hand!.resultSummary = summary
+  hand.resultSummary = summary
   addQueuedRebuys(state)
+  return summary
 }
 
-function nonFoldedIds(hand: HandState) {
-  return hand.participantIds.filter((id) => !hand.foldedPlayerIds.includes(id))
-}
+const stillIn = (hand: HandState) => hand.participantIds.filter((id) => !hand.foldedPlayerIds.includes(id))
+const ableToBet = (hand: HandState) => stillIn(hand).filter((id) => !hand.allInPlayerIds.includes(id))
 
-function actionablePlayers(state: RoomState) {
-  const hand = state.hand!
-  return nonFoldedIds(hand).filter((id) => !hand.allInPlayerIds.includes(id))
-}
+const bet = { during: STREETS, otherwise: 'The hand is not waiting for a player action.', run: act }
 
-function nextPlayerClockwise(players: Player[], fromSeat: number) {
-  const sorted = [...players].toSorted((a, b) => a.seat! - b.seat!)
-  return sorted.find((player) => player.seat! > fromSeat) ?? sorted[0]
-}
-
-function clockwiseFromDealer(state: RoomState, ids: string[]) {
-  const { dealerSeat, settings } = state
-  const seatsAfterDealer = (id: string) =>
-    (getPlayer(state, id).seat! - dealerSeat! - 1 + settings.maxSeats) % settings.maxSeats
-  return ids.toSorted((a, b) => seatsAfterDealer(a) - seatsAfterDealer(b))
-}
-
-function activePhase(phase: RoomPhase): phase is Street {
-  return phase === 'preflop' || phase === 'flop' || phase === 'turn' || phase === 'river'
-}
+export const handRules = {
+  'new-hand': {
+    by: 'dealer',
+    during: BETWEEN_HANDS,
+    otherwise: 'Finish the current hand first.',
+    run: startHand,
+  },
+  'cards-dealt': {
+    by: 'dealer',
+    during: ['preparing'],
+    otherwise: 'The table is not waiting for cards.',
+    run: dealCards,
+  },
+  fold: bet,
+  check: bet,
+  call: bet,
+  raise: bet,
+  'all-in': bet,
+  'street-dealt': {
+    by: 'dealer',
+    during: ['await-flop', 'await-turn', 'await-river'],
+    otherwise: 'The table is not waiting for the next board card.',
+    run: dealStreet,
+  },
+  'runout-complete': {
+    by: 'dealer',
+    during: ['runout'],
+    otherwise: 'The table is not waiting for an all-in runout.',
+    run(state) {
+      handOf(state).street = 'river'
+      state.phase = 'showdown'
+      return 'Physical board completed. Choose the winners.'
+    },
+  },
+  'award-pots': {
+    by: 'dealer',
+    during: ['showdown'],
+    otherwise: 'The hand is not at showdown.',
+    run: awardPots,
+  },
+} satisfies Partial<Rules>
